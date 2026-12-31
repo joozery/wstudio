@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Prompt } from "next/font/google";
 import "./globals.css";
 
@@ -12,13 +12,16 @@ const cormorant = Cormorant_Garamond({
 const prompt = Prompt({
   variable: "--font-prompt",
   subsets: ["thai", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: "W Studio Wedding — Manager Work Calendar 2027",
   description: "ระบบปฏิทินวางแผนงานบริหาร สตูดิโอ คิวถ่ายพรีเวดดิ้ง และกลยุทธ์ประจำปี",
+  appleWebApp: { capable: true, title: "W Studio", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

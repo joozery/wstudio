@@ -8,7 +8,7 @@ import {
   type EventStatus,
 } from "@/data/calendar";
 import { DAY_NAMES_TH, parseDate } from "@/lib/dates";
-import { Icon } from "./icons";
+import { Icon } from "@/components/ui/icons";
 
 const STATUS_STYLES: Record<EventStatus, string> = {
   สำคัญมาก: "bg-terraSoft text-terracotta",
@@ -109,9 +109,7 @@ function AgendaCard({ event, onEdit }: { event: CalendarEvent; onEdit: () => voi
           <span>{event.time}</span>
         </div>
       )}
-      {event.note && (
-        <p className="text-xs text-taupe/90 mt-1.5 leading-relaxed">{event.note}</p>
-      )}
+      {event.note && <p className="text-xs text-taupe/90 mt-1.5 leading-relaxed">{event.note}</p>}
     </div>
   );
 }

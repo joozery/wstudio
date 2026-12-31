@@ -30,8 +30,7 @@ export function YearView({ events, onOpenDate }: YearViewProps) {
             <span className="font-sans text-base font-normal text-taupe">(พ.ศ. 2570)</span>
           </h2>
           <p className="text-xs sm:text-sm text-taupe mt-1">
-            ภาพรวมปฏิทิน 12 เดือนของ W Studio Wedding —
-            คลิกที่ชื่อเดือนหรือวันที่ใดก็ได้เพื่อเข้าไปจัดการรายละเอียด
+            ภาพรวมปฏิทิน 12 เดือนของ W Studio Wedding — คลิกที่ชื่อเดือนหรือวันที่ใดก็ได้เพื่อเข้าไปจัดการรายละเอียด
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -47,7 +46,7 @@ export function YearView({ events, onOpenDate }: YearViewProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
         {MONTHS_META.map((meta, month) => (
           <MiniMonth
             key={meta.en}

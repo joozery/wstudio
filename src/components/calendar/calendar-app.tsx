@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { Tabs, Toast } from "radix-ui";
+import { useSearchParams } from "next/navigation";
 import {
   CATEGORY_KEYS,
   MONTHS_META,
@@ -11,17 +11,17 @@ import {
 } from "@/data/calendar";
 import * as store from "@/lib/calendar-store";
 import { monthPrefix, parseDate, toDateStr } from "@/lib/dates";
-import { ConfirmDialog, type ConfirmRequest } from "./confirm-dialog";
+import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
+import { useToast } from "@/components/ui/toast";
+import { useAttempt } from "@/components/ui/use-attempt";
 import { DataDialog } from "./data-dialog";
 import { EventDialog, type EventDraft } from "./event-dialog";
-import { Header } from "./header";
+import { Header, type View } from "./header";
 import { MonthGrid } from "./month-grid";
 import { MonthToolbar } from "./month-toolbar";
 import { RoadmapView } from "./roadmap-view";
 import { DayAgenda, MonthChecklist, MonthStats } from "./side-panel";
 import { YearView } from "./year-view";
-
-type View = "month" | "year" | "roadmap";
 
 function printSubtitle(view: View, month: number) {
   if (view === "year") return "ภาพรวมปฏิทิน 12 เดือน ประจำปี 2027";
@@ -32,7 +32,10 @@ function printSubtitle(view: View, month: number) {
 
 export function CalendarApp() {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
-  const [view, setView] = useState<View>("month");
+  const viewParam = useSearchParams().get("view");
+  const view: View = viewParam === "year" || viewParam === "roadmap" ? viewParam : "month";
+  const showToast = useToast();
+  const attempt = useAttempt();
   const [selectedDate, setSelectedDate] = useState(toDateStr(0, 1));
   const [search, setSearch] = useState("");
   const [activeCategories, setActiveCategories] = useState<ReadonlySet<CategoryKey>>(
@@ -41,7 +44,6 @@ export function CalendarApp() {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
-  const [toasts, setToasts] = useState<{ id: string; message: string }[]>([]);
 
   const { month } = parseDate(selectedDate);
   const query = search.trim().toLowerCase();
@@ -52,9 +54,6 @@ export function CalendarApp() {
       `${ev.title} ${ev.note} ${ev.status}`.toLowerCase().includes(query),
   );
   const eventsByDate = Map.groupBy(monthEvents, (ev) => ev.date);
-
-  const showToast = (message: string) =>
-    setToasts((list) => [...list, { id: crypto.randomUUID(), message }]);
 
   function openNewEvent() {
     setDraft({
@@ -69,7 +68,7 @@ export function CalendarApp() {
 
   function openDate(date: string) {
     setSelectedDate(date);
-    setView("month");
+    window.history.pushState(null, "", "/");
   }
 
   function changeMonth(next: number) {
@@ -83,24 +82,11 @@ export function CalendarApp() {
     else setActiveCategories(next);
   }
 
-  /** Runs a save against the database; reports failure in a toast and returns false. */
-  async function attempt(action: () => Promise<void>) {
-    try {
-      await action();
-      return true;
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "เกิดข้อผิดพลาด กรุณาลองใหม่");
-      return false;
-    }
-  }
-
   async function handleSave(event: EventDraft) {
     if (!(await attempt(() => store.saveEvent(event)))) return;
     setSelectedDate(event.date);
     setDraft(null);
-    showToast(
-      event.id ? "อัปเดตตารางงานเรียบร้อยแล้ว" : "เพิ่มตารางงานลงปฏิทินเรียบร้อยแล้ว",
-    );
+    showToast(event.id ? "อัปเดตตารางงานเรียบร้อยแล้ว" : "เพิ่มตารางงานลงปฏิทินเรียบร้อยแล้ว");
   }
 
   function handleDelete(id: string) {
@@ -162,43 +148,39 @@ export function CalendarApp() {
     : null;
 
   return (
-    <Toast.Provider duration={2800} label="การแจ้งเตือน">
-      <Tabs.Root
-        value={view}
-        onValueChange={(value) => setView(value as View)}
-        className="min-h-screen flex flex-col"
-      >
-        <Header onAdd={openNewEvent} onOpenData={() => setDataOpen(true)} />
+    <>
+      <Header view={view} onAdd={openNewEvent} onOpenData={() => setDataOpen(true)} />
 
-        <div className="hidden print-only px-2 pb-4 mb-4 border-b-2 border-champagne">
-          <div className="flex items-end justify-between">
-            <div>
-              <h1 className="font-editorial text-3xl font-bold text-espresso">
-                W STUDIO WEDDING — 2027 WORK CALENDAR
-              </h1>
-              <p className="text-xs text-taupe">
-                ปฏิทินวางแผนการบริหารงานประจำปี พ.ศ. 2570 · ตำแหน่งผู้จัดการสตูดิโอ
-              </p>
-            </div>
-            <div className="text-right text-sm font-semibold text-goldDark">
-              {printSubtitle(view, month)}
-            </div>
+      <div className="hidden print-only px-2 pb-4 mb-4 border-b-2 border-champagne">
+        <div className="flex items-end justify-between">
+          <div>
+            <h1 className="font-editorial text-3xl font-bold text-espresso">
+              W STUDIO WEDDING — 2027 WORK CALENDAR
+            </h1>
+            <p className="text-xs text-taupe">
+              ปฏิทินวางแผนการบริหารงานประจำปี พ.ศ. 2570 · ตำแหน่งผู้จัดการสตูดิโอ
+            </p>
+          </div>
+          <div className="text-right text-sm font-semibold text-goldDark">
+            {printSubtitle(view, month)}
           </div>
         </div>
+      </div>
 
-        <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          {data.status === "error" && (
-            <div
-              role="alert"
-              className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-terracotta/30 bg-terraSoft px-4 py-3 text-sm text-terracotta no-print"
-            >
-              <span>โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ</span>
-              <button type="button" onClick={store.retry} className="font-medium underline">
-                ลองใหม่
-              </button>
-            </div>
-          )}
-          <Tabs.Content value="month" className="space-y-5">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+        {data.status === "error" && (
+          <div
+            role="alert"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-terracotta/30 bg-terraSoft px-4 py-3 text-sm text-terracotta no-print"
+          >
+            <span>โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ</span>
+            <button type="button" onClick={store.retry} className="font-medium underline">
+              ลองใหม่
+            </button>
+          </div>
+        )}
+        {view === "month" && (
+          <section className="space-y-5">
             <MonthToolbar
               month={month}
               onMonthChange={changeMonth}
@@ -208,7 +190,7 @@ export function CalendarApp() {
               onToggleCategory={toggleCategory}
               onSelectAllCategories={() => setActiveCategories(new Set(CATEGORY_KEYS))}
             />
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               <MonthGrid
                 month={month}
                 selectedDate={selectedDate}
@@ -216,7 +198,7 @@ export function CalendarApp() {
                 onSelectDay={setSelectedDate}
                 onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
               />
-              <aside className="lg:col-span-4 xl:col-span-3 space-y-5">
+              <aside className="xl:col-span-4 2xl:col-span-3 space-y-5">
                 <DayAgenda
                   date={selectedDate}
                   events={eventsByDate.get(selectedDate) ?? []}
@@ -230,30 +212,32 @@ export function CalendarApp() {
                 />
               </aside>
             </div>
-          </Tabs.Content>
+          </section>
+        )}
 
-          <Tabs.Content value="year" className="space-y-5">
+        {view === "year" && (
+          <section className="space-y-5">
             <YearView events={data.events} onOpenDate={openDate} />
-          </Tabs.Content>
+          </section>
+        )}
 
-          <Tabs.Content value="roadmap" className="space-y-6">
+        {view === "roadmap" && (
+          <section className="space-y-6">
             <RoadmapView data={data} onOpenDate={openDate} />
-          </Tabs.Content>
-        </main>
+          </section>
+        )}
+      </main>
 
-        <footer className="border-t border-sand bg-white/70 py-4 mt-8 no-print">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-taupe">
-            <div className="flex items-center gap-2">
-              <span className="font-editorial font-bold text-espresso text-sm">
-                W STUDIO WEDDING
-              </span>
-              <span>·</span>
-              <span>ข้อมูลทั้งหมดถูกบันทึกอัตโนมัติในฐานข้อมูล</span>
-            </div>
-            <div>Manager Work Calendar 2027 (พ.ศ. 2570)</div>
+      <footer className="border-t border-sand bg-white/70 py-4 mt-8 max-lg:hidden no-print">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-taupe">
+          <div className="flex items-center gap-2">
+            <span className="font-editorial font-bold text-espresso text-sm">W STUDIO WEDDING</span>
+            <span>·</span>
+            <span>ข้อมูลทั้งหมดถูกบันทึกอัตโนมัติในฐานข้อมูล</span>
           </div>
-        </footer>
-      </Tabs.Root>
+          <div>Manager Work Calendar 2027 (พ.ศ. 2570)</div>
+        </div>
+      </footer>
 
       <EventDialog
         draft={draft}
@@ -269,25 +253,6 @@ export function CalendarApp() {
         onReset={handleReset}
       />
       <ConfirmDialog request={confirm ?? legacyRequest} onClose={() => setConfirm(null)} />
-
-      {toasts.map((toast) => (
-        <Toast.Root
-          key={toast.id}
-          onOpenChange={(open) => {
-            // Let the exit animation finish before dropping the toast.
-            if (!open) {
-              setTimeout(() => setToasts((list) => list.filter((t) => t.id !== toast.id)), 260);
-            }
-          }}
-          className="toast pointer-events-auto bg-espresso text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg border border-champagne/40 flex items-center gap-2"
-        >
-          <span className="w-2 h-2 rounded-full bg-champagne shrink-0" />
-          <Toast.Description asChild>
-            <span>{toast.message}</span>
-          </Toast.Description>
-        </Toast.Root>
-      ))}
-      <Toast.Viewport className="fixed bottom-5 right-5 z-[70] space-y-2 pointer-events-none no-print" />
-    </Toast.Provider>
+    </>
   );
 }

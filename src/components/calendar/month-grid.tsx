@@ -34,7 +34,7 @@ export function MonthGrid({
   const cellCount = Math.ceil((offset + dayCount) / 7) * 7;
 
   return (
-    <div className="lg:col-span-8 xl:col-span-9 bg-white rounded-2xl border border-sand shadow-sm overflow-hidden">
+    <div className="xl:col-span-8 2xl:col-span-9 bg-white rounded-2xl border border-sand shadow-sm overflow-hidden">
       <div className="grid grid-cols-7 bg-cream/70 border-b border-sand text-center">
         {WEEKDAYS.map((d) => (
           <div key={d.en} className={`py-2.5 text-xs font-semibold ${d.color}`}>
@@ -47,7 +47,7 @@ export function MonthGrid({
         {Array.from({ length: cellCount }, (_, i) => {
           const day = i - offset + 1;
           if (day < 1 || day > dayCount) {
-            return <div key={i} className="min-h-[82px] sm:min-h-[112px] bg-ivory/45 p-1.5" />;
+            return <div key={i} className="min-h-[58px] sm:min-h-[112px] bg-ivory/45 p-1.5" />;
           }
           const date = toDateStr(month, day);
           return (
@@ -88,7 +88,7 @@ function DayCell({ day, weekday, selected, events, onSelect, onEditEvent }: DayC
   return (
     <div
       onClick={onSelect}
-      className={`day-cell relative min-h-[76px] sm:min-h-[118px] p-1.5 sm:p-2 cursor-pointer flex flex-col ${
+      className={`day-cell relative min-h-[58px] sm:min-h-[118px] p-1.5 sm:p-2 cursor-pointer flex flex-col ${
         selected ? "bg-cream/65 ring-2 ring-inset ring-champagne z-10" : "bg-white"
       }`}
     >

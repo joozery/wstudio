@@ -1,14 +1,6 @@
 import { YEAR } from "@/data/calendar";
 
-export const DAY_NAMES_TH = [
-  "วันอาทิตย์",
-  "วันจันทร์",
-  "วันอังคาร",
-  "วันพุธ",
-  "วันพฤหัสบดี",
-  "วันศุกร์",
-  "วันเสาร์",
-];
+export const DAY_NAMES_TH = ["วันอาทิตย์", "วันจันทร์", "วันอังคาร", "วันพุธ", "วันพฤหัสบดี", "วันศุกร์", "วันเสาร์"];
 export const DAY_SHORT_TH = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 
 const pad = (n: number) => String(n).padStart(2, "0");

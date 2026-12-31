@@ -6,7 +6,14 @@ import {
   type CategoryKey,
   type Season,
 } from "@/data/calendar";
-import { Icon } from "./icons";
+import { CHIP_ROW } from "@/components/studio/toolbar";
+import { Icon } from "@/components/ui/icons";
+import { Select } from "@/components/ui/select";
+
+const MONTH_OPTIONS = MONTHS_META.map((m, i) => ({
+  value: String(i),
+  label: `${m.th} 2570 (${m.en})`,
+}));
 
 const SEASON_STYLES: Record<Season, { badge: string; dot: string }> = {
   peak: { badge: "bg-blushSoft text-blush border-blush/25", dot: "bg-blush" },
@@ -15,7 +22,7 @@ const SEASON_STYLES: Record<Season, { badge: string; dot: string }> = {
 };
 
 const NAV_BUTTON =
-  "w-9 h-9 rounded-xl border border-sand hover:bg-cream flex items-center justify-center text-espresso transition-colors";
+  "w-9 h-9 max-lg:w-11 max-lg:h-11 rounded-xl border border-sand hover:bg-cream flex items-center justify-center text-espresso transition-colors";
 
 interface MonthToolbarProps {
   month: number;
@@ -42,9 +49,9 @@ export function MonthToolbar({
 
   return (
     <div className="bg-white rounded-2xl border border-sand p-4 sm:p-5 shadow-sm">
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 max-sm:order-1">
             <button
               type="button"
               onClick={() => onMonthChange((month + 11) % 12)}
@@ -63,16 +70,16 @@ export function MonthToolbar({
             </button>
           </div>
 
-          <div>
-            <div className="flex items-baseline gap-2.5 flex-wrap">
+          <div className="max-sm:flex-1">
+            <div className="flex items-baseline gap-x-2.5 max-sm:gap-x-1.5 flex-wrap">
               <h2 className="text-xl sm:text-2xl font-semibold text-espresso">{`${meta.th} 2570`}</h2>
-              <span className="font-editorial text-lg sm:text-xl italic text-goldDark">{`${meta.en} ${YEAR}`}</span>
+              <span className="font-editorial text-base sm:text-xl italic text-goldDark">{`${meta.en} ${YEAR}`}</span>
             </div>
-            <p className="text-xs text-taupe mt-0.5">{`โฟกัสผู้จัดการ: ${meta.focus}`}</p>
+            <p className="max-sm:hidden text-xs text-taupe mt-0.5">{`โฟกัสผู้จัดการ: ${meta.focus}`}</p>
           </div>
 
           <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${season.badge}`}
+            className={`inline-flex max-sm:hidden items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${season.badge}`}
           >
             <span className={`w-2 h-2 rounded-full ${season.dot}`} />
             {meta.seasonLabel}
@@ -91,24 +98,21 @@ export function MonthToolbar({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="ค้นหางาน / ชื่อลูกค้า..."
               aria-label="ค้นหางาน / ชื่อลูกค้า"
-              className="w-full sm:w-52 pl-9 pr-3 py-2 rounded-xl border border-sand bg-ivory/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-champagne/40 focus:border-champagne text-xs sm:text-sm"
+              className="w-full sm:w-52 pl-9 pr-3 py-2 max-sm:h-11 rounded-xl border border-sand bg-ivory/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-champagne/40 focus:border-champagne text-xs sm:text-sm"
             />
           </div>
 
-          <select
-            value={month}
-            onChange={(e) => onMonthChange(Number(e.target.value))}
+          <Select
+            value={String(month)}
+            onValueChange={(value) => onMonthChange(Number(value))}
+            options={MONTH_OPTIONS}
             aria-label="เลือกเดือน"
-            className="px-3 py-2 rounded-xl border border-sand bg-white text-xs sm:text-sm text-espresso focus:outline-none focus:ring-2 focus:ring-champagne/40"
-          >
-            {MONTHS_META.map((m, i) => (
-              <option key={m.en} value={i}>{`${m.th} 2570 (${m.en})`}</option>
-            ))}
-          </select>
+            className="w-[148px] sm:w-[234px] h-11 sm:h-[41px] px-3 text-xs sm:text-sm"
+          />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-cream no-print">
+      <div className={`flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-cream no-print ${CHIP_ROW}`}>
         <button
           type="button"
           onClick={onSelectAllCategories}

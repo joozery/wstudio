@@ -1,4 +1,5 @@
 import { AlertDialog } from "radix-ui";
+import { useReturnFocus } from "./use-return-focus";
 
 export interface ConfirmRequest {
   title: string;
@@ -10,14 +11,22 @@ export interface ConfirmRequest {
 interface ConfirmDialogProps {
   request: ConfirmRequest | null;
   onClose: () => void;
+  /** Extra class for the dialog, such as a color palette. */
+  className?: string;
 }
 
-export function ConfirmDialog({ request, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ request, onClose, className = "" }: ConfirmDialogProps) {
+  const returnFocus = useReturnFocus();
   return (
     <AlertDialog.Root open={request !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-[60] flex items-center justify-center bg-espresso/50 p-4 no-print">
-          <AlertDialog.Content className="bg-white rounded-2xl border border-sand shadow-2xl w-full max-w-sm p-5 space-y-4">
+        <AlertDialog.Overlay
+          className={`fixed inset-0 z-[60] flex items-center justify-center bg-espresso/50 p-4 no-print ${className}`}
+        >
+          <AlertDialog.Content
+            {...returnFocus}
+            className="bg-white rounded-2xl border border-sand shadow-2xl w-full max-w-sm p-5 space-y-4"
+          >
             <div>
               <AlertDialog.Title className="text-base font-semibold text-espresso">
                 {request?.title}

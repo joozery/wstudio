@@ -1,4 +1,8 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+/** Tones that differ between pages; the values are CSS variables in globals.css. */
+const tone = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
@@ -9,19 +13,21 @@ const config: Config = {
         cream: "#F3ECE1",
         sand: "#E6DACA",
         champagne: "#C5A059",
-        goldDark: "#9E7B36",
-        espresso: "#2C2623",
-        taupe: "#6D635B",
-        blush: "#C97B84",
-        blushSoft: "#F8ECEE",
-        sage: "#557A69",
-        sageSoft: "#EAF2EE",
-        mauve: "#8D6B94",
-        mauveSoft: "#F2ECF4",
-        slateBlue: "#567491",
-        slateSoft: "#EBF1F6",
-        terracotta: "#C2594B",
-        terraSoft: "#FBECE9",
+        goldDark: tone("gold-dark"),
+        espresso: tone("espresso"),
+        taupe: tone("taupe"),
+        blush: tone("blush"),
+        blushSoft: tone("blush-soft"),
+        sage: tone("sage"),
+        sageSoft: tone("sage-soft"),
+        mauve: tone("mauve"),
+        mauveSoft: tone("mauve-soft"),
+        slateBlue: tone("slate"),
+        slateSoft: tone("slate-soft"),
+        terracotta: tone("terracotta"),
+        terraSoft: tone("terracotta-soft"),
+        amberTone: "#B8842E",
+        amberSoft: "#FBF3E2",
       },
       fontFamily: {
         serif: ["var(--font-cormorant)", "Georgia", "serif"],
@@ -29,6 +35,15 @@ const config: Config = {
       },
     },
   },
+  plugins: [
+    // @sm: … @xl: work like sm: … xl:, but measure the .studio-page beside the sidebar
+    // instead of the whole window.
+    plugin(({ addVariant }) => {
+      for (const [name, width] of Object.entries({ sm: 640, md: 768, lg: 1024, xl: 1280 })) {
+        addVariant(`@${name}`, `@container studio (min-width: ${width}px)`);
+      }
+    }),
+  ],
 };
 
 export default config;

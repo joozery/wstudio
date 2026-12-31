@@ -1,5 +1,38 @@
 @tailwind base;
 
+:root {
+  --espresso: 44 38 35;
+  --taupe: 109 99 91;
+  --blush: 201 123 132;
+  --sage: 85 122 105;
+  --mauve: 141 107 148;
+  --slate: 86 116 145;
+  --terracotta: 194 89 75;
+  --gold-dark: 158 123 54;
+  --blush-soft: 248 236 238;
+  --sage-soft: 234 242 238;
+  --mauve-soft: 242 236 244;
+  --slate-soft: 235 241 246;
+  --terracotta-soft: 251 236 233;
+}
+
+/* Tones of the bookings and team pages, also needed on their dialogs. */
+.studio-palette {
+  --espresso: 43 37 34;
+  --taupe: 109 98 91;
+  --blush: 199 109 119;
+  --sage: 74 120 102;
+  --mauve: 134 97 145;
+  --slate: 72 106 138;
+  --terracotta: 198 71 61;
+  --gold-dark: 154 117 50;
+  --blush-soft: 250 236 238;
+  --sage-soft: 233 243 238;
+  --mauve-soft: 243 236 246;
+  --slate-soft: 234 241 247;
+  --terracotta-soft: 252 235 233;
+}
+
 body {
   background-color: #faf7f2;
   color: #2c2623;
@@ -26,6 +59,75 @@ body {
   background: #c5a059;
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Make touch screens behave like an app */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+a,
+label {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  body {
+    overscroll-behavior-y: none;
+  }
+  /* iOS zooms into fields with smaller text. */
+  input,
+  textarea {
+    font-size: 16px !important;
+  }
+  [role="option"],
+  /* The save and cancel row that ends each form */
+  [role="dialog"] form > :last-child button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.studio-page {
+  container: studio / inline-size;
+}
+.studio-palette ::-webkit-scrollbar-track {
+  border-radius: 9999px;
+}
+.studio-palette ::-webkit-scrollbar-thumb {
+  background: #d3c3ae;
+}
+.studio-palette ::-webkit-scrollbar-thumb:hover {
+  background: #c5a059;
+}
+
+/* Team page: days off, and the staff column that stays put while days scroll */
+.bg-leave-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #f2ede7,
+    #f2ede7 5px,
+    #e8e0d5 5px,
+    #e8e0d5 10px
+  );
+}
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 15;
+  box-shadow: 2px 0 8px -4px rgba(43, 37, 34, 0.12);
+}
+
 .day-cell {
   transition: all 0.18s ease;
 }
@@ -50,6 +152,11 @@ body {
     transform: translateY(8px);
   }
 }
+@keyframes sheetUp {
+  from {
+    transform: translateY(100%);
+  }
+}
 .toast[data-state="open"] {
   animation: slideUpFade 0.25s ease forwards;
 }
@@ -68,6 +175,16 @@ body {
   }
   .no-print {
     display: none !important;
+  }
+  .app-content {
+    padding: 0 !important;
+  }
+  .sticky-col {
+    position: static !important;
+    box-shadow: none !important;
+  }
+  .studio-page .overflow-x-auto {
+    overflow: visible !important;
   }
   .print-only {
     display: block !important;
