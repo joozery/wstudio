@@ -4,4 +4,4 @@ export interface Admin {
   createdAt: string;
 }
 
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 7;
