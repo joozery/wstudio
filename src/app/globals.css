@@ -1,0 +1,92 @@
+@tailwind base;
+
+body {
+  background-color: #faf7f2;
+  color: #2c2623;
+  font-family: var(--font-prompt), sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f3ece1;
+}
+::-webkit-scrollbar-thumb {
+  background: #d6c7b2;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c5a059;
+}
+
+.day-cell {
+  transition: all 0.18s ease;
+}
+.day-cell:hover {
+  background-color: #fcf9f4;
+  border-color: #c5a059;
+}
+
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes slideDownFade {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toast[data-state="open"] {
+  animation: slideUpFade 0.25s ease forwards;
+}
+.toast[data-state="closed"] {
+  animation: slideDownFade 0.25s ease forwards;
+}
+
+@tailwind components;
+@tailwind utilities;
+
+/* A4 print / PDF export */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #1f1a17 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-break-inside {
+    break-inside: avoid;
+  }
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: none !important;
+  }
+  .day-cell {
+    min-height: 92px !important;
+    border-color: #d6ccc0 !important;
+  }
+}
