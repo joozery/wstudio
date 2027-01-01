@@ -8,6 +8,9 @@ import {
   importSchema,
   parseImportedChecklists,
   parseImportedEvents,
+  parseImportedPlans,
+  planIdSchema,
+  planSchema,
 } from "../schema";
 import { createRoutes, readJson, validate } from "./http";
 
@@ -27,6 +30,7 @@ calendarRoutes.put("/calendar", async (c) => {
   const data = await calendar.importCalendar({
     events,
     checklists: parseImportedChecklists(body.checklists),
+    plans: parseImportedPlans(body.plans),
   });
   return c.json({ data, imported: events.length, skipped: body.events.length - events.length });
 });
@@ -61,4 +65,11 @@ calendarRoutes.put("/checklists/:month/:index", async (c) => {
   const { done } = validate(checkSchema, await readJson(c));
   await calendar.setCheck(month, index, done);
   return c.body(null, 204);
+});
+
+calendarRoutes.put("/plans/:id", async (c) => {
+  const id = validate(planIdSchema, c.req.param("id"));
+  const plan = validate(planSchema, await readJson(c));
+  await calendar.savePlan(id, plan);
+  return c.json(plan);
 });

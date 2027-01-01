@@ -1,23 +1,44 @@
+import type { ReactNode } from "react";
 import {
   MONTHLY_CHECKLIST_TEMPLATES,
   MONTHS_META,
   QUARTERLY_ROADMAP,
-  THAI_HOLIDAYS_2027,
+  YEAR,
+  type CalendarEvent,
 } from "@/data/calendar";
-import type { CalendarData } from "@/lib/calendar-store";
+import { getPlan, monthPlanId, quarterPlanId, type Plan } from "@/data/plans";
+import { getHolidays, type CalendarData } from "@/lib/calendar-store";
 import { DAY_SHORT_TH, parseDate } from "@/lib/dates";
+import { SECONDARY_BUTTON } from "@/components/ui/styles";
+import type { PlanDraft } from "./plan-dialog";
 
 interface RoadmapViewProps {
   data: CalendarData;
   onOpenDate: (date: string) => void;
+  onEditPlan: (draft: PlanDraft) => void;
+  onEditEvent: (event: CalendarEvent) => void;
+  onAddHoliday: () => void;
 }
 
-export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
+const ROW_BUTTON =
+  "px-2.5 py-1 max-lg:px-3.5 max-lg:py-2 rounded-lg bg-cream hover:bg-sand/70 text-espresso text-xs font-medium transition-colors";
+
+/** Shown once the data has loaded, so nobody edits a plan that is about to be replaced. */
+export function RoadmapView({
+  data,
+  onOpenDate,
+  onEditPlan,
+  onEditEvent,
+  onAddHoliday,
+}: RoadmapViewProps) {
+  const today = new Date();
+  const thisMonth = today.getFullYear() === YEAR ? today.getMonth() : null;
+  const holidays = getHolidays(data.events);
   const doneChecks = Object.values(data.checklists).flat().filter(Boolean).length;
   const totalChecks = MONTHS_META.length * MONTHLY_CHECKLIST_TEMPLATES.length;
   const stats = [
     { label: "งานทั้งปี", value: data.events.length, color: "text-champagne" },
-    { label: "วันหยุดสำคัญ", value: THAI_HOLIDAYS_2027.length, color: "text-white" },
+    { label: "วันหยุดสำคัญ", value: holidays.length, color: "text-white" },
     {
       label: "เช็กลิสต์สำเร็จ",
       value: `${Math.round((doneChecks / totalChecks) * 100)}%`,
@@ -57,39 +78,62 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {QUARTERLY_ROADMAP.map((item) => (
-          <div
-            key={item.q}
-            className="bg-white rounded-2xl border border-sand p-5 shadow-sm flex flex-col"
-          >
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-cream">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-editorial text-2xl font-bold text-goldDark">{item.q}</span>
-                  <span className="text-xs font-medium text-taupe">{`(${item.months})`}</span>
-                </div>
-                <h3 className="text-base font-semibold text-espresso mt-0.5">{item.title}</h3>
+        {QUARTERLY_ROADMAP.map((quarter, i) => {
+          const id = quarterPlanId(i);
+          const plan = getPlan(data.plans, id);
+          const edit = () =>
+            onEditPlan({ id, period: `${quarter.q} (${quarter.months})`, hasBadge: true, plan });
+          return (
+            <PlanCard key={id} plan={plan} editLabel={`แก้ไขแผน ${quarter.q}`} onEdit={edit}>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-editorial text-2xl font-bold text-goldDark">{quarter.q}</span>
+                <span className="text-xs font-medium text-taupe">{`(${quarter.months})`}</span>
+                {plan.badge && (
+                  <span
+                    className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${quarter.badgeClass}`}
+                  >
+                    {plan.badge}
+                  </span>
+                )}
               </div>
-              <span
-                className={`text-[11px] font-medium px-2.5 py-1 rounded-full ${item.badgeClass}`}
-              >
-                {item.badge}
-              </span>
-            </div>
-            <ul className="mt-3.5 space-y-2.5 flex-1">
-              {item.items.map((point) => (
-                <li
-                  key={point}
-                  className="flex items-start gap-2.5 text-xs sm:text-sm text-espresso/90 leading-relaxed"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-champagne mt-2 shrink-0" />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+            </PlanCard>
+          );
+        })}
       </div>
+
+      <section>
+        <h3 className="text-base sm:text-lg font-semibold text-espresso">แผนบริหารรายเดือน</h3>
+        <p className="text-xs text-taupe mt-0.5 mb-4">
+          แต่ละเดือนต้องโฟกัสอะไรและลงมือทำอย่างไร กดแก้ไขเพื่อปรับให้ตรงกับร้าน
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5">
+          {MONTHS_META.map((meta, month) => {
+            const id = monthPlanId(month);
+            const plan = getPlan(data.plans, id);
+            const edit = () =>
+              onEditPlan({ id, period: `เดือน${meta.th} 2570`, hasBadge: false, plan });
+            return (
+              <PlanCard
+                key={id}
+                plan={plan}
+                current={month === thisMonth}
+                editLabel={`แก้ไขแผนเดือน${meta.th}`}
+                onEdit={edit}
+              >
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-lg font-semibold text-goldDark">{meta.th}</span>
+                  <span className="text-xs font-medium text-taupe">{meta.seasonLabel}</span>
+                  {month === thisMonth && (
+                    <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-espresso text-white">
+                      เดือนนี้
+                    </span>
+                  )}
+                </div>
+              </PlanCard>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="bg-white rounded-2xl border border-sand shadow-sm overflow-hidden">
         <div className="p-5 border-b border-cream flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -101,9 +145,9 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
               พร้อมคำแนะนำการจัดตารางเวรพนักงานและการวางแผนคิวลูกค้าสำหรับสตูดิโอเวดดิ้ง
             </p>
           </div>
-          <span className="text-xs px-3 py-1 rounded-full bg-terraSoft text-terracotta font-medium self-start sm:self-center">
-            อ้างอิงปฏิทินประเทศไทย พ.ศ. 2570
-          </span>
+          <button type="button" onClick={onAddHoliday} className={`${SECONDARY_BUTTON} self-start`}>
+            เพิ่มวันหยุด
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -112,14 +156,14 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
                 <th className="py-3 px-4 font-semibold">วันที่</th>
                 <th className="py-3 px-4 font-semibold">วันหยุด / เทศกาล</th>
                 <th className="py-3 px-4 font-semibold">คำแนะนำสำหรับผู้จัดการ W Studio</th>
-                <th className="py-3 px-4 font-semibold text-right">ดูในปฏิทิน</th>
+                <th className="py-3 px-4 font-semibold text-right">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cream text-xs sm:text-sm">
-              {THAI_HOLIDAYS_2027.map((h) => {
+              {holidays.map((h) => {
                 const { month, day, weekday } = parseDate(h.date);
                 return (
-                  <tr key={h.date} className="hover:bg-ivory/70 transition-colors">
+                  <tr key={h.id} className="hover:bg-ivory/70 transition-colors">
                     <td className="py-3 px-4 whitespace-nowrap font-medium text-espresso">
                       <span className="inline-block w-7 text-taupe font-normal">
                         {DAY_SHORT_TH[weekday]}
@@ -127,15 +171,20 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
                       {`${day} ${MONTHS_META[month].th} 2570`}
                     </td>
                     <td className="py-3 px-4 font-semibold text-terracotta">{h.title}</td>
-                    <td className="py-3 px-4 text-taupe">{h.tip}</td>
+                    <td className="py-3 px-4 text-taupe">{h.note}</td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onOpenDate(h.date)}
-                        className="px-2.5 py-1 rounded-lg bg-cream hover:bg-sand/70 text-espresso text-xs font-medium transition-colors"
-                      >
-                        เปิดดู
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        <button type="button" onClick={() => onEditEvent(h)} className={ROW_BUTTON}>
+                          แก้ไข
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenDate(h.date)}
+                          className={ROW_BUTTON}
+                        >
+                          เปิดดู
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -145,5 +194,51 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
         </div>
       </div>
     </>
+  );
+}
+
+interface PlanCardProps {
+  plan: Plan;
+  current?: boolean;
+  editLabel: string;
+  onEdit: () => void;
+  /** The line above the title. */
+  children: ReactNode;
+}
+
+function PlanCard({ plan, current = false, editLabel, onEdit, children }: PlanCardProps) {
+  return (
+    <div
+      className={`${current ? "border-champagne ring-2 ring-champagne/30" : "border-sand"} bg-white rounded-2xl border p-5 shadow-sm flex flex-col`}
+    >
+      <div className="flex items-start justify-between gap-2 pb-3 border-b border-cream">
+        <div>
+          {children}
+          <h4 className="text-base font-semibold text-espresso mt-0.5">{plan.title}</h4>
+        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={editLabel}
+          className={`${ROW_BUTTON} shrink-0`}
+        >
+          แก้ไข
+        </button>
+      </div>
+      <ul className="mt-3.5 space-y-2.5 flex-1">
+        {plan.items.map((item, index) => (
+          <li
+            key={index}
+            className="flex items-start gap-2.5 text-xs sm:text-sm text-espresso/90 leading-relaxed"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-champagne mt-2 shrink-0" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
+          </li>
+        ))}
+        {plan.items.length === 0 && (
+          <li className="text-xs text-taupe">ยังไม่มีสิ่งที่ต้องทำ กดแก้ไขเพื่อเพิ่ม</li>
+        )}
+      </ul>
+    </div>
   );
 }

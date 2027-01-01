@@ -3,10 +3,10 @@ import {
   MONTHLY_CHECKLIST_TEMPLATES,
   MONTHS_META,
   QUARTERLY_ROADMAP,
-  THAI_HOLIDAYS_2027,
   type CalendarEvent,
 } from "@/data/calendar";
-import { getMonthChecks, type CalendarData } from "@/lib/calendar-store";
+import { getPlan, monthPlanId, quarterPlanId } from "@/data/plans";
+import { getHolidays, getMonthChecks, type CalendarData } from "@/lib/calendar-store";
 import { monthPrefix } from "@/lib/dates";
 import {
   byDate,
@@ -25,7 +25,7 @@ import {
 export const PRINT_OPTIONS = [
   ...MONTH_PRINT_OPTIONS,
   { value: "year", label: "ทั้งปี 2570 · ทุกรายการ" },
-  { value: "roadmap", label: "แผนรายไตรมาส & วันหยุดทั้งปี" },
+  { value: "roadmap", label: "แผนบริหาร & วันหยุดทั้งปี" },
 ];
 
 const EVENT_COLUMNS: Column<CalendarEvent>[] = [
@@ -43,10 +43,10 @@ const EVENT_COLUMNS: Column<CalendarEvent>[] = [
   { head: "หมายเหตุ", cell: (ev) => ev.note },
 ];
 
-const HOLIDAY_COLUMNS: Column<(typeof THAI_HOLIDAYS_2027)[number] & { id: string }>[] = [
+const HOLIDAY_COLUMNS: Column<CalendarEvent>[] = [
   { head: "วันที่", width: "12%", cell: (day) => printDate(day.date) },
   { head: "วันหยุด / เทศกาล", width: "28%", cell: (day) => day.title },
-  { head: "คำแนะนำสำหรับผู้จัดการ", cell: (day) => day.tip },
+  { head: "คำแนะนำสำหรับผู้จัดการ", cell: (day) => day.note },
 ];
 
 const eventsOf = (data: CalendarData, month: number) =>
@@ -56,7 +56,7 @@ const countDone = (checks: boolean[]) => `${checks.filter(Boolean).length}/${che
 
 export function CalendarSheet({ data, option }: { data: CalendarData; option: string }) {
   if (option === "year") return <YearSheet data={data} />;
-  if (option === "roadmap") return <RoadmapSheet />;
+  if (option === "roadmap") return <RoadmapSheet data={data} />;
   return <MonthSheet data={data} month={Number(option)} />;
 }
 
@@ -64,10 +64,11 @@ function MonthSheet({ data, month }: { data: CalendarData; month: number }) {
   const events = eventsOf(data, month);
   const checks = getMonthChecks(data.checklists, month);
   const meta = MONTHS_META[month];
+  const plan = getPlan(data.plans, monthPlanId(month));
   return (
     <Sheet
       title={`ปฏิทินงาน ${monthTitle(month)}`}
-      subtitle={`${meta.seasonLabel} · ${meta.focus}`}
+      subtitle={`${meta.seasonLabel} · ${plan.title}`}
       stats={[
         { label: "รายการทั้งหมด", value: events.length },
         { label: "เช็กลิสต์", value: countDone(checks) },
@@ -87,6 +88,9 @@ function MonthSheet({ data, month }: { data: CalendarData; month: number }) {
       />
       <Section title="รายละเอียดทุกรายการ">
         <Table columns={EVENT_COLUMNS} rows={events} empty="ไม่มีรายการในเดือนนี้" />
+      </Section>
+      <Section title="แผนบริหารประจำเดือน">
+        <PlanItems items={plan.items} />
       </Section>
       <Section title="เช็กลิสต์ผู้จัดการประจำเดือน">
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1">
@@ -118,7 +122,7 @@ function YearSheet({ data }: { data: CalendarData }) {
           <Section
             key={meta.en}
             title={`${monthTitle(month)} · ${events.length} รายการ`}
-            note={`${meta.focus} · เช็กลิสต์ ${done}`}
+            note={`${getPlan(data.plans, monthPlanId(month)).title} · เช็กลิสต์ ${done}`}
           >
             <Table columns={EVENT_COLUMNS} rows={events} empty="ไม่มีรายการในเดือนนี้" />
           </Section>
@@ -128,33 +132,60 @@ function YearSheet({ data }: { data: CalendarData }) {
   );
 }
 
-function RoadmapSheet() {
+function RoadmapSheet({ data }: { data: CalendarData }) {
+  const holidays = getHolidays(data.events);
   return (
     <Sheet
-      title="แผนยุทธศาสตร์รายไตรมาส & วันหยุด พ.ศ. 2570 (2027)"
+      title="แผนบริหารรายไตรมาส รายเดือน & วันหยุด พ.ศ. 2570 (2027)"
       subtitle="แผนงานผู้จัดการสตูดิโอ และคำแนะนำสำหรับวันหยุดราชการและเทศกาล"
-      stats={[{ label: "วันหยุด / เทศกาล", value: THAI_HOLIDAYS_2027.length }]}
+      stats={[{ label: "วันหยุด / เทศกาล", value: holidays.length }]}
     >
       <div className="grid grid-cols-2 gap-3">
-        {QUARTERLY_ROADMAP.map((quarter) => (
-          <div key={quarter.q} className="border border-sand rounded-lg p-3">
-            <h2 className="text-sm font-semibold">{`${quarter.q} · ${quarter.title}`}</h2>
-            <p className="text-[10px] text-taupe">{`${quarter.months} · ${quarter.badge}`}</p>
-            <ul className="mt-1.5 pl-4 list-disc space-y-0.5">
-              {quarter.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {QUARTERLY_ROADMAP.map((quarter, i) => {
+          const plan = getPlan(data.plans, quarterPlanId(i));
+          return (
+            <PlanBox
+              key={quarter.q}
+              title={`${quarter.q} · ${plan.title}`}
+              note={[quarter.months, plan.badge].filter(Boolean).join(" · ")}
+              items={plan.items}
+            />
+          );
+        })}
       </div>
+      <Section title="แผนบริหารรายเดือน">
+        <div className="grid grid-cols-2 gap-3">
+          {MONTHS_META.map((meta, month) => {
+            const plan = getPlan(data.plans, monthPlanId(month));
+            return (
+              <PlanBox key={meta.en} title={meta.th} note={plan.title} items={plan.items} />
+            );
+          })}
+        </div>
+      </Section>
       <Section title="วันหยุดราชการและเทศกาลสำคัญ">
-        <Table
-          columns={HOLIDAY_COLUMNS}
-          rows={THAI_HOLIDAYS_2027.map((day) => ({ ...day, id: day.date }))}
-          empty=""
-        />
+        <Table columns={HOLIDAY_COLUMNS} rows={holidays} empty="ไม่มีวันหยุด" />
       </Section>
     </Sheet>
+  );
+}
+
+function PlanBox({ title, note, items }: { title: string; note: string; items: string[] }) {
+  return (
+    <div className="border border-sand rounded-lg p-3 [overflow-wrap:anywhere]">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <p className="text-[10px] text-taupe mb-1.5">{note}</p>
+      <PlanItems items={items} />
+    </div>
+  );
+}
+
+function PlanItems({ items }: { items: string[] }) {
+  return (
+    <ul className="pl-4 list-disc space-y-0.5">
+      {items.map((item, index) => (
+        <li key={index}>{item}</li>
+      ))}
+    </ul>
   );
 }

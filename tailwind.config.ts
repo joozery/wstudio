@@ -13,6 +13,8 @@ const config: Config = {
         cream: "#F3ECE1",
         sand: "#E6DACA",
         champagne: "#C5A059",
+        /** Background of the logo. */
+        brand: "#8E7F6E",
         goldDark: tone("gold-dark"),
         espresso: tone("espresso"),
         taupe: tone("taupe"),

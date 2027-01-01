@@ -1,6 +1,7 @@
 import "server-only";
 import { MONTHLY_CHECKLIST_TEMPLATES, type CalendarEvent } from "@/data/calendar";
 import { generateDefaultEvents } from "@/data/default-events";
+import type { Plan, Plans } from "@/data/plans";
 import type { CalendarData, Checklists } from "@/lib/calendar-store";
 import { collections, type BackupDoc, type ChecklistDoc, type EventDoc } from "./db";
 
@@ -40,11 +41,12 @@ async function seed() {
 }
 
 export async function getCalendar(): Promise<CalendarData> {
-  const { events, checklists, meta } = collections();
-  const [seeded, eventDocs, checklistDocs] = await Promise.all([
+  const { events, checklists, plans, meta } = collections();
+  const [seeded, eventDocs, checklistDocs, planDocs] = await Promise.all([
     meta.findOne({ _id: SEEDED }),
     events.find().toArray(),
     checklists.find().toArray(),
+    plans.find().toArray(),
   ]);
   if (!seeded) {
     await seed();
@@ -53,6 +55,7 @@ export async function getCalendar(): Promise<CalendarData> {
   return {
     events: eventDocs.map(toEvent),
     checklists: Object.fromEntries(checklistDocs.map((doc) => [doc._id, toChecks(doc)])),
+    plans: Object.fromEntries(planDocs.map(({ _id, ...plan }) => [_id, plan])),
   };
 }
 
@@ -77,24 +80,31 @@ export async function setCheck(month: number, index: number, done: boolean) {
   );
 }
 
+export async function savePlan(id: string, plan: Plan) {
+  await collections().plans.replaceOne({ _id: id }, plan, { upsert: true });
+}
+
 /**
  * Replaces everything, after saving a copy to `backups`. The server has no transactions, so new
  * data is written before old data is removed: a failure midway never loses events.
+ * Without `plans`, as in older backup files, the saved plans stay as they are.
  */
 async function replaceAll(
-  next: { events: CalendarEvent[]; checklists: Checklists },
+  next: { events: CalendarEvent[]; checklists: Checklists; plans?: Plans },
   reason: BackupDoc["reason"],
 ) {
-  const { events, checklists, meta, backups } = collections();
-  const [oldEvents, oldChecklists] = await Promise.all([
+  const { events, checklists, plans, meta, backups } = collections();
+  const [oldEvents, oldChecklists, oldPlans] = await Promise.all([
     events.find().toArray(),
     checklists.find().toArray(),
+    plans.find().toArray(),
   ]);
   await backups.insertOne({
     createdAt: new Date(),
     reason,
     events: oldEvents,
     checklists: oldChecklists,
+    plans: oldPlans,
   });
 
   if (next.events.length) {
@@ -118,6 +128,11 @@ async function replaceAll(
     );
   }
 
+  const { plans: nextPlans } = next;
+  if (nextPlans) {
+    await Promise.all(Object.entries(nextPlans).map(([id, plan]) => savePlan(id, plan)));
+  }
+
   // Only remove what was in the copy, so events added by someone else meanwhile survive.
   const keepEvents = new Set(next.events.map((e) => e.id));
   await Promise.all([
@@ -127,13 +142,17 @@ async function replaceAll(
     checklists.deleteMany({
       _id: { $in: oldChecklists.map((c) => c._id).filter((id) => !(id in next.checklists)) },
     }),
+    nextPlans &&
+      plans.deleteMany({
+        _id: { $in: oldPlans.map((p) => p._id).filter((id) => !(id in nextPlans)) },
+      }),
     meta.updateOne({ _id: SEEDED }, { $setOnInsert: { at: new Date() } }, { upsert: true }),
   ]);
   return getCalendar();
 }
 
-export const importCalendar = (data: { events: CalendarEvent[]; checklists: Checklists }) =>
+export const importCalendar = (data: Parameters<typeof replaceAll>[0]) =>
   replaceAll(data, "import");
 
 export const resetCalendar = () =>
-  replaceAll({ events: generateDefaultEvents(), checklists: {} }, "reset");
+  replaceAll({ events: generateDefaultEvents(), checklists: {}, plans: {} }, "reset");

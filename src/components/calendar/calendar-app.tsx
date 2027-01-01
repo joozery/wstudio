@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type CategoryKey,
 } from "@/data/calendar";
+import { getPlan, monthPlanId, type Plan } from "@/data/plans";
 import * as store from "@/lib/calendar-store";
 import { monthPrefix, parseDate, toDateStr } from "@/lib/dates";
 import { PrintDialog } from "@/components/print/print-dialog";
@@ -18,6 +19,7 @@ import { EventDialog, type EventDraft } from "./event-dialog";
 import { Header, type View } from "./header";
 import { MonthGrid } from "./month-grid";
 import { MonthToolbar } from "./month-toolbar";
+import { PlanDialog, type PlanDraft } from "./plan-dialog";
 import { CalendarSheet, PRINT_OPTIONS } from "./print-sheet";
 import { RoadmapView } from "./roadmap-view";
 import { DayAgenda, MonthChecklist, MonthStats } from "./side-panel";
@@ -35,6 +37,7 @@ export function CalendarApp() {
     () => new Set(CATEGORY_KEYS),
   );
   const [draft, setDraft] = useState<EventDraft | null>(null);
+  const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -55,6 +58,17 @@ export function CalendarApp() {
       date: selectedDate,
       time: "10:00 - 12:00",
       category: "prewedding",
+      status: "ยืนยันแล้ว",
+      note: "",
+    });
+  }
+
+  function openNewHoliday() {
+    setDraft({
+      title: "",
+      date: selectedDate,
+      time: "ทั้งวัน",
+      category: "holiday",
       status: "ยืนยันแล้ว",
       note: "",
     });
@@ -81,6 +95,12 @@ export function CalendarApp() {
     setSelectedDate(event.date);
     setDraft(null);
     showToast(event.id ? "อัปเดตตารางงานเรียบร้อยแล้ว" : "เพิ่มตารางงานลงปฏิทินเรียบร้อยแล้ว");
+  }
+
+  async function handleSavePlan(id: string, plan: Plan) {
+    if (!(await attempt(() => store.savePlan(id, plan)))) return;
+    setPlanDraft(null);
+    showToast("บันทึกแผนเรียบร้อยแล้ว");
   }
 
   function handleDelete(id: string) {
@@ -119,7 +139,7 @@ export function CalendarApp() {
     setConfirm({
       title: "รีเซ็ตเป็นเทมเพลตเริ่มต้น 2027",
       message:
-        "ตารางงานและเช็กลิสต์ที่คุณแก้ไขไว้จะถูกล้างและแทนที่ด้วยเทมเพลตมาตรฐานของ W Studio Wedding คุณต้องการดำเนินการต่อหรือไม่?",
+        "ตารางงาน เช็กลิสต์ และแผนบริหารที่คุณแก้ไขไว้จะถูกล้างและแทนที่ด้วยเทมเพลตมาตรฐานของ W Studio Wedding คุณต้องการดำเนินการต่อหรือไม่?",
       onConfirm: async () => {
         if (await attempt(store.resetData)) {
           showToast("รีเซ็ตปฏิทินกลับเป็นเทมเพลตเริ่มต้นแล้ว");
@@ -166,6 +186,7 @@ export function CalendarApp() {
           <section className="space-y-5">
             <MonthToolbar
               month={month}
+              focus={getPlan(data.plans, monthPlanId(month)).title}
               onMonthChange={changeMonth}
               search={search}
               onSearchChange={setSearch}
@@ -200,13 +221,19 @@ export function CalendarApp() {
 
         {view === "year" && (
           <section className="space-y-5">
-            <YearView events={data.events} onOpenDate={openDate} />
+            <YearView events={data.events} plans={data.plans} onOpenDate={openDate} />
           </section>
         )}
 
-        {view === "roadmap" && (
+        {view === "roadmap" && data.status === "ready" && (
           <section className="space-y-6">
-            <RoadmapView data={data} onOpenDate={openDate} />
+            <RoadmapView
+              data={data}
+              onOpenDate={openDate}
+              onEditPlan={setPlanDraft}
+              onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
+              onAddHoliday={openNewHoliday}
+            />
           </section>
         )}
       </main>
@@ -227,6 +254,11 @@ export function CalendarApp() {
         onClose={() => setDraft(null)}
         onSave={handleSave}
         onDelete={handleDelete}
+      />
+      <PlanDialog
+        draft={planDraft}
+        onClose={() => setPlanDraft(null)}
+        onSave={handleSavePlan}
       />
       <DataDialog
         open={dataOpen}

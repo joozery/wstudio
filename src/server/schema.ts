@@ -24,6 +24,7 @@ import {
   type Leave,
   type Staff,
 } from "@/data/team";
+import { PLAN_IDS, type Plans } from "@/data/plans";
 import { MIN_PASSWORD_LENGTH } from "@/lib/admins";
 import type { Checklists } from "@/lib/calendar-store";
 
@@ -56,6 +57,17 @@ const importedEventSchema = eventSchema.extend({
 export const importSchema = z.object({
   events: z.array(z.unknown()).max(10000),
   checklists: z.unknown(),
+  plans: z.unknown().optional(),
+});
+
+export const planIdSchema = z.enum(PLAN_IDS);
+
+export const planSchema = z.object({
+  title,
+  badge: z.string().trim().max(60),
+  items: z
+    .array(z.string().trim().min(1).max(500, "แต่ละข้อยาวได้ไม่เกิน 500 ตัวอักษร"))
+    .max(50, "ใส่ได้ไม่เกิน 50 ข้อ"),
 });
 
 const username = z
@@ -265,5 +277,16 @@ export function parseImportedChecklists(input: unknown): Checklists {
           checks.length === MONTHLY_CHECKLIST_TEMPLATES.length,
       )
       .map(([month, checks]) => [month, (checks as unknown[]).map(Boolean)]),
+  );
+}
+
+/** Undefined when the file has no plans, which is the case for older backups. */
+export function parseImportedPlans(raw: unknown): Plans | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  return Object.fromEntries(
+    Object.entries(raw).flatMap(([id, value]) => {
+      const plan = planSchema.safeParse(value);
+      return PLAN_IDS.includes(id) && plan.success ? [[id, plan.data]] : [];
+    }),
   );
 }

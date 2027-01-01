@@ -1,4 +1,5 @@
 import { MONTHS_META, type CalendarEvent, type Season } from "@/data/calendar";
+import { getPlan, monthPlanId, type Plans } from "@/data/plans";
 import { daysInMonth, firstWeekday, toDateStr } from "@/lib/dates";
 
 const SEASON_DOT: Record<Season, string> = {
@@ -15,10 +16,11 @@ const LEGEND = [
 
 interface YearViewProps {
   events: CalendarEvent[];
+  plans: Plans;
   onOpenDate: (date: string) => void;
 }
 
-export function YearView({ events, onOpenDate }: YearViewProps) {
+export function YearView({ events, plans, onOpenDate }: YearViewProps) {
   const eventsByDate = Map.groupBy(events, (e) => e.date);
 
   return (
@@ -52,6 +54,7 @@ export function YearView({ events, onOpenDate }: YearViewProps) {
             key={meta.en}
             month={month}
             eventsByDate={eventsByDate}
+            focus={getPlan(plans, monthPlanId(month)).title}
             onOpenDate={onOpenDate}
           />
         ))}
@@ -62,11 +65,12 @@ export function YearView({ events, onOpenDate }: YearViewProps) {
 
 interface MiniMonthProps {
   month: number;
+  focus: string;
   eventsByDate: Map<string, CalendarEvent[]>;
   onOpenDate: (date: string) => void;
 }
 
-function MiniMonth({ month, eventsByDate, onOpenDate }: MiniMonthProps) {
+function MiniMonth({ month, focus, eventsByDate, onOpenDate }: MiniMonthProps) {
   const meta = MONTHS_META[month];
   const offset = firstWeekday(month);
   const days = Array.from({ length: daysInMonth(month) }, (_, i) => {
@@ -143,7 +147,7 @@ function MiniMonth({ month, eventsByDate, onOpenDate }: MiniMonthProps) {
       </div>
 
       <p className="mt-3 pt-2.5 border-t border-cream text-[11px] text-taupe line-clamp-2">
-        {meta.focus}
+        {focus}
       </p>
     </div>
   );

@@ -1,6 +1,7 @@
 import "server-only";
 import { MongoClient, type Db } from "mongodb";
 import type { CalendarEvent } from "@/data/calendar";
+import type { Plan } from "@/data/plans";
 import type { ListDoc } from "./list";
 
 export interface EventDoc extends Omit<CalendarEvent, "id"> {
@@ -12,6 +13,10 @@ export interface ChecklistDoc {
   /** Month index, "0" (January) to "11" (December). */
   _id: string;
   checks: Record<string, boolean>;
+}
+
+export interface PlanDoc extends Plan {
+  _id: string;
 }
 
 export interface MetaDoc {
@@ -52,6 +57,7 @@ export interface BackupDoc {
   reason: "import" | "reset";
   events: EventDoc[];
   checklists: ChecklistDoc[];
+  plans: PlanDoc[];
 }
 
 /** Copy of one of the other pages. */
@@ -83,6 +89,7 @@ export const collections = () => {
   return {
     events: db.collection<EventDoc>("events"),
     checklists: db.collection<ChecklistDoc>("checklists"),
+    plans: db.collection<PlanDoc>("plans"),
     meta: db.collection<MetaDoc>("meta"),
     backups: db.collection<BackupDoc | PageBackupDoc>("backups"),
     settings: db.collection<SettingDoc>("settings"),

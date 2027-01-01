@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { LoadStatus } from "@/lib/remote-store";
 import { AddButton, AppBar, AppBarAction, type ViewTab } from "@/components/shell/app-bar";
+import { BrandMark } from "@/components/shell/brand";
 import { Icon } from "@/components/ui/icons";
 
 const HEADER_BUTTON =
@@ -10,8 +11,6 @@ const HEADER_BUTTON =
 interface StudioPageProps {
   /** Title on phones and tablets, where the studio name is left out. */
   title: string;
-  /** Background and text color of the W logo. */
-  logoClass: string;
   badge: string;
   alert?: ReactNode;
   description: string;
@@ -33,7 +32,6 @@ interface StudioPageProps {
 /** Header and footer shared by the bookings and team pages. */
 export function StudioPage({
   title,
-  logoClass,
   badge,
   alert,
   description,
@@ -71,11 +69,7 @@ export function StudioPage({
           <div className="max-w-[1520px] mx-auto px-4 @sm:px-6 py-3">
             <div className="flex flex-col @xl:flex-row @xl:items-center @xl:justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div
-                  className={`w-11 h-11 rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-sm shrink-0 ${logoClass}`}
-                >
-                  <span className="font-editorial text-2xl font-bold tracking-wider">W</span>
-                </div>
+                <BrandMark />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h1 className="font-editorial text-xl @sm:text-2xl font-bold tracking-wide text-espresso leading-none">

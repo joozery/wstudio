@@ -26,6 +26,8 @@ const NAV_BUTTON =
 
 interface MonthToolbarProps {
   month: number;
+  /** Main goal of the month's plan. */
+  focus: string;
   onMonthChange: (month: number) => void;
   search: string;
   onSearchChange: (value: string) => void;
@@ -36,6 +38,7 @@ interface MonthToolbarProps {
 
 export function MonthToolbar({
   month,
+  focus,
   onMonthChange,
   search,
   onSearchChange,
@@ -75,7 +78,7 @@ export function MonthToolbar({
               <h2 className="text-xl sm:text-2xl font-semibold text-espresso">{`${meta.th} 2570`}</h2>
               <span className="font-editorial text-base sm:text-xl italic text-goldDark">{`${meta.en} ${YEAR}`}</span>
             </div>
-            <p className="max-sm:hidden text-xs text-taupe mt-0.5">{`โฟกัสผู้จัดการ: ${meta.focus}`}</p>
+            <p className="max-sm:hidden text-xs text-taupe mt-0.5">{`โฟกัสผู้จัดการ: ${focus}`}</p>
           </div>
 
           <span

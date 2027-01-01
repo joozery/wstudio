@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { MONTHS_META } from "@/data/calendar";
 import { formatShortDate } from "@/lib/bookings";
+import { LogoMark } from "@/components/shell/brand";
 import { DAY_SHORT_TH, daysInMonth, firstWeekday, parseDate, toDateStr } from "@/lib/dates";
 
 export const MONTH_PRINT_OPTIONS = MONTHS_META.map((meta, month) => ({
@@ -30,7 +31,8 @@ export function Sheet({ title, subtitle, stats, children }: SheetProps) {
     <div className="text-[11px] leading-snug text-espresso space-y-4">
       <header className="flex items-end justify-between gap-6 border-b-2 border-champagne pb-2.5">
         <div>
-          <p className="font-editorial text-lg font-bold tracking-wide text-goldDark leading-none">
+          <p className="flex items-center gap-2 font-editorial text-lg font-bold tracking-wide text-brand leading-none">
+            <LogoMark className="w-7" />
             W STUDIO WEDDING
           </p>
           <h1 className="text-xl font-semibold mt-1">{title}</h1>

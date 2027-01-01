@@ -194,7 +194,6 @@ export function TeamApp() {
     <>
       <StudioPage
         title="คิวทีมงาน"
-        logoClass="from-espresso to-[#463B35] border border-champagne/40 text-champagne"
         badge="TEAM QUEUE · 2027 (พ.ศ. 2570)"
         alert={
           conflicts.length > 0 && (

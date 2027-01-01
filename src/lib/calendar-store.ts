@@ -1,4 +1,5 @@
 import { MONTHLY_CHECKLIST_TEMPLATES, YEAR, type CalendarEvent } from "@/data/calendar";
+import type { Plan, Plans } from "@/data/plans";
 import { downloadJson, parseBackup } from "./files";
 import { createRemoteStore, removeById, upsertById } from "./remote-store";
 
@@ -7,6 +8,7 @@ export type Checklists = Record<string, boolean[]>;
 export interface CalendarData {
   events: CalendarEvent[];
   checklists: Checklists;
+  plans: Plans;
 }
 
 interface CalendarState extends CalendarData {
@@ -16,7 +18,7 @@ interface CalendarState extends CalendarData {
 
 const store = createRemoteStore<CalendarState>(
   "/calendar",
-  { events: [], checklists: {}, legacy: null },
+  { events: [], checklists: {}, plans: {}, legacy: null },
   (data) => ({ ...data, legacy: getLegacyData() }),
 );
 const { update, write } = store;
@@ -26,6 +28,11 @@ export const { subscribe, getSnapshot, getServerSnapshot, retry } = store;
 export function getMonthChecks(checklists: Checklists, month: number) {
   return checklists[String(month)] ?? MONTHLY_CHECKLIST_TEMPLATES.map(() => false);
 }
+
+export const getHolidays = (events: CalendarEvent[]) =>
+  events
+    .filter((event) => event.category === "holiday")
+    .sort((a, b) => a.date.localeCompare(b.date));
 
 export async function saveEvent(draft: Omit<CalendarEvent, "id"> & { id?: string }) {
   if (draft.id) {
@@ -66,6 +73,11 @@ export async function toggleChecklistItem(month: number, index: number) {
   }
 }
 
+export async function savePlan(id: string, plan: Plan) {
+  const saved = await write<Plan>("PUT", `/plans/${id}`, plan);
+  update(({ plans }) => ({ plans: { ...plans, [id]: saved } }));
+}
+
 export async function resetData() {
   update(await write<CalendarData>("PUT", "/calendar/reset", {}));
 }
@@ -80,19 +92,24 @@ export async function importData(json: string) {
     data: CalendarData;
     imported: number;
     skipped: number;
-  }>("PUT", "/calendar", { events: parsed.events, checklists: parsed.checklists ?? {} });
+  }>("PUT", "/calendar", {
+    events: parsed.events,
+    checklists: parsed.checklists ?? {},
+    plans: parsed.plans,
+  });
   update(data);
   return { imported, skipped };
 }
 
 export function exportData() {
-  const { events, checklists } = getSnapshot();
+  const { events, checklists, plans } = getSnapshot();
   downloadJson("W-Studio-Wedding-Calendar-2027.json", {
     studio: "W Studio Wedding",
     year: YEAR,
     exportedAt: new Date().toISOString(),
     events,
     checklists,
+    plans,
   });
 }
 

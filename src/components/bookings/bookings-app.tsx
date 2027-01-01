@@ -188,7 +188,6 @@ export function BookingsApp() {
     <>
       <StudioPage
         title="จองแพ็กเกจ"
-        logoClass="from-champagne to-goldDark text-white"
         badge="CLIENT BOOKINGS · 2027 (พ.ศ. 2570)"
         description="ระบบปฏิทินบริหารการจองแพ็กเกจลูกค้า คิวถ่ายพรีเวดดิ้ง/สตูดิโอ ฟิตติ้ง ส่งงาน และติดตามยอดมัดจำ"
         tabs={TABS.map((tab) => ({ ...tab, active: tab.view === view }))}

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { getCurrentAdmin, hasAdmins } from "@/server/auth";
@@ -25,24 +26,26 @@ export default function LoginPage() {
 
 function BrandPanel() {
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-cream via-ivory to-sand flex flex-col items-center justify-center text-center px-6 pt-[calc(3rem+env(safe-area-inset-top))] pb-16 md:py-12">
+    <div className="relative overflow-hidden bg-brand flex flex-col items-center justify-center text-center px-6 pt-[calc(3rem+env(safe-area-inset-top))] pb-16 md:py-12">
       <svg
         viewBox="0 0 400 400"
         fill="none"
-        stroke="#C5A059"
+        stroke="#ffffff"
         aria-hidden="true"
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] max-w-none opacity-30"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] max-w-none opacity-15"
       >
         <circle cx="155" cy="200" r="125" />
         <circle cx="245" cy="200" r="125" />
       </svg>
-      <div className="relative w-16 h-16 md:w-20 md:h-20 rounded-3xl bg-gradient-to-br from-champagne to-goldDark text-white flex items-center justify-center shadow-md">
-        <span className="font-editorial text-4xl md:text-5xl font-bold">W</span>
-      </div>
-      <p className="relative mt-4 font-editorial text-2xl md:text-3xl font-bold tracking-wide text-espresso">
-        W STUDIO WEDDING
-      </p>
-      <p className="relative mt-1 text-xs md:text-sm text-taupe">
+      <Image
+        src="/logo.svg"
+        alt="W Studio Wedding"
+        width={1104}
+        height={604}
+        priority
+        className="relative w-56 md:w-72 h-auto"
+      />
+      <p className="relative mt-5 text-xs md:text-sm text-white">
         ปฏิทินงาน คิวทีม และจองแพ็กเกจ ในที่เดียว
       </p>
     </div>
