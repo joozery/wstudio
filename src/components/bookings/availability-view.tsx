@@ -121,7 +121,7 @@ export function AvailabilityView({ data, onOpenDate, onExportCsv }: Availability
           <button
             type="button"
             onClick={onExportCsv}
-            className="no-print self-start @sm:self-center px-3.5 py-2 rounded-xl bg-sageSoft text-sage hover:bg-sage hover:text-white text-xs font-medium transition-colors"
+            className="self-start @sm:self-center px-3.5 py-2 rounded-xl bg-sageSoft text-sage hover:bg-sage hover:text-white text-xs font-medium transition-colors"
           >
             ดาวน์โหลดรายงาน (.CSV)
           </button>
@@ -216,7 +216,7 @@ function MonthCard({ month, shoots, bookings, quota, onOpenDate }: MonthCardProp
   const fullDays = days.filter((d) => d.count >= quota).length;
 
   return (
-    <div className="print-break-inside bg-white rounded-2xl border border-sand p-4 shadow-sm hover:border-champagne transition-all flex flex-col">
+    <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm hover:border-champagne transition-all flex flex-col">
       <div
         onClick={() => onOpenDate(toDateStr(month, 1))}
         className="flex items-center justify-between pb-2.5 mb-2 border-b border-cream cursor-pointer group"

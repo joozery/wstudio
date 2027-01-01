@@ -67,7 +67,7 @@ export function RosterView({
         <button
           type="button"
           onClick={onAddStaff}
-          className="no-print shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs @sm:text-sm font-medium shadow-sm transition-all"
+          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs @sm:text-sm font-medium shadow-sm transition-all"
         >
           <Icon name="userPlus" className="w-4 h-4 text-champagne" strokeWidth={2.2} />
           <span>เพิ่มทีมงาน / ฟรีแลนซ์</span>
@@ -134,7 +134,7 @@ export function RosterView({
                           type="button"
                           aria-label={`แก้ไข ${person.nickname}`}
                           onClick={() => onEditStaff(person)}
-                          className="no-print text-[11px] px-2.5 py-1 rounded-lg bg-white hover:bg-cream border border-sand text-espresso font-medium"
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-white hover:bg-cream border border-sand text-espresso font-medium"
                         >
                           แก้ไข
                         </button>

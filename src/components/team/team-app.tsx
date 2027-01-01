@@ -3,10 +3,8 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { MONTHS_META, YEAR } from "@/data/calendar";
 import {
   DEPARTMENT_KEYS,
-  SEASON_LABELS,
   type DepartmentKey,
   type Job,
   type Leave,
@@ -15,6 +13,7 @@ import {
 import { parseDate, toDateStr } from "@/lib/dates";
 import { getConflicts } from "@/lib/team";
 import * as store from "@/lib/team-store";
+import { PrintDialog } from "@/components/print/print-dialog";
 import { ActionRow, ImportRow, ResetRow } from "@/components/studio/data-rows";
 import { StudioPage } from "@/components/studio/page";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
@@ -26,6 +25,7 @@ import { JobDialog } from "./job-dialog";
 import { LeaveDialog } from "./leave-dialog";
 import { MatrixView } from "./matrix-view";
 import { MonthView } from "./month-view";
+import { PRINT_OPTIONS, TeamSheet } from "./print-sheet";
 import { RosterView } from "./roster-view";
 import { StaffDialog } from "./staff-dialog";
 import { TeamToolbar, type Period } from "./team-toolbar";
@@ -52,10 +52,10 @@ export function TeamApp() {
   const [leaveDraft, setLeaveDraft] = useState<store.Draft<Leave> | null>(null);
   const [staffDraft, setStaffDraft] = useState<store.Draft<Staff> | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { month } = parseDate(selectedDate);
-  const meta = MONTHS_META[month];
   const query = search.trim().toLowerCase();
   const conflicts = getConflicts(data);
 
@@ -218,11 +218,7 @@ export function TeamApp() {
         printTooltip="พิมพ์ / บันทึก PDF"
         dataTooltip="สำรอง/นำเข้าข้อมูล"
         onOpenData={() => setDataOpen(true)}
-        print={{
-          title: "W STUDIO WEDDING — TEAM QUEUE 2027",
-          description: "ตารางบริหารจัดการคิวงานทีมงานทั้งหมด ประจำปี พ.ศ. 2570",
-          subtitle: `${meta.th} 2570 (${meta.en} ${YEAR}) · ${SEASON_LABELS[month]}`,
-        }}
+        onPrint={() => setPrintOpen(true)}
         footer={{
           formats: "Export/Import .JSON",
           label: "Team Queue & Resource Calendar 2027 (พ.ศ. 2570)",
@@ -332,6 +328,16 @@ export function TeamApp() {
           />
         </div>
       </Modal>
+      <PrintDialog
+        studio
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        ready={data.status === "ready"}
+        options={PRINT_OPTIONS}
+        current={view === "roster" ? "roster" : String(month)}
+      >
+        {(option) => <TeamSheet data={data} option={option} />}
+      </PrintDialog>
       <ConfirmDialog
         request={confirm}
         onClose={() => setConfirm(null)}

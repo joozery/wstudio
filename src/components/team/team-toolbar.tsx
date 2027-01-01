@@ -62,7 +62,7 @@ export function TeamToolbar({
   const meta = MONTHS_META[month];
 
   return (
-    <div className="max-w-[1520px] w-full mx-auto px-4 @sm:px-6 pt-5 no-print">
+    <div className="max-w-[1520px] w-full mx-auto px-4 @sm:px-6 pt-5">
       <ToolbarCard>
         <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">

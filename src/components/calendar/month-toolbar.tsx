@@ -86,7 +86,7 @@ export function MonthToolbar({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 no-print">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 sm:flex-initial">
             <Icon
               name="search"
@@ -112,7 +112,7 @@ export function MonthToolbar({
         </div>
       </div>
 
-      <div className={`flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-cream no-print ${CHIP_ROW}`}>
+      <div className={`flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-cream ${CHIP_ROW}`}>
         <button
           type="button"
           onClick={onSelectAllCategories}
@@ -137,7 +137,7 @@ export function MonthToolbar({
                 active ? cat.pill : "bg-white/60 text-taupe/60 border-sand/60 line-through"
               }`}
             >
-              <span className={`w-2 h-2 rounded-full ${cat.dot} ${active ? "" : "opacity-40"}`} />
+              <span className={`${active ? "" : "opacity-40 "}w-2 h-2 rounded-full ${cat.dot}`} />
               <span>{cat.short}</span>
             </button>
           );

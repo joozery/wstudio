@@ -24,9 +24,7 @@ export function TabBar() {
                 }`}
               >
                 <span
-                  className={`w-14 h-7 rounded-full flex items-center justify-center transition-colors ${
-                    active ? "bg-cream text-goldDark" : ""
-                  }`}
+                  className={`${active ? "bg-cream text-goldDark " : ""}w-14 h-7 rounded-full flex items-center justify-center transition-colors`}
                 >
                   <Icon name={item.icon} className="w-[22px] h-[22px]" />
                 </span>

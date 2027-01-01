@@ -167,43 +167,43 @@ label {
 @tailwind components;
 @tailwind utilities;
 
-/* A4 print / PDF export */
+/* Printing: the sheet from print-dialog.tsx takes the place of the page. */
+.print-root {
+  display: none;
+}
+.print-sheet {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
 @media print {
-  body {
-    background: #ffffff !important;
-    color: #1f1a17 !important;
-  }
   .no-print {
     display: none !important;
   }
   .app-content {
     padding: 0 !important;
   }
-  .sticky-col {
-    position: static !important;
-    box-shadow: none !important;
-  }
-  .studio-page .overflow-x-auto {
+  html,
+  body {
     overflow: visible !important;
+    background: #ffffff !important;
   }
-  .print-only {
-    display: block !important;
+  body:has(> .print-root) {
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  .print-break-inside {
+  body:has(> .print-root) > :not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block;
+  }
+  .print-sheet tr,
+  .print-sheet li,
+  .print-sheet .rounded-lg {
     break-inside: avoid;
   }
-  main {
-    padding: 0 !important;
-    max-width: 100% !important;
-  }
-  .shadow-sm,
-  .shadow-md,
-  .shadow-lg,
-  .shadow-xl {
-    box-shadow: none !important;
-  }
-  .day-cell {
-    min-height: 92px !important;
-    border-color: #d6ccc0 !important;
+  .print-heading {
+    break-after: avoid;
   }
 }

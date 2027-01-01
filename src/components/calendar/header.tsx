@@ -15,10 +15,11 @@ const TABS: { view: View; href: string; label: string; short: string }[] = [
 interface HeaderProps {
   view: View;
   onAdd: () => void;
+  onPrint: () => void;
   onOpenData: () => void;
 }
 
-export function Header({ view, onAdd, onOpenData }: HeaderProps) {
+export function Header({ view, onAdd, onPrint, onOpenData }: HeaderProps) {
   return (
     <>
       <AppBar
@@ -28,7 +29,7 @@ export function Header({ view, onAdd, onOpenData }: HeaderProps) {
         <AppBarAction
           icon={<Icon name="print" />}
           label="พิมพ์ / PDF"
-          onClick={() => window.print()}
+          onClick={onPrint}
         />
         <AppBarAction
           icon={<Icon name="sliders" />}
@@ -61,7 +62,7 @@ export function Header({ view, onAdd, onOpenData }: HeaderProps) {
         </button>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={onPrint}
           title="พิมพ์ปฏิทินหรือบันทึกเป็น PDF"
           aria-label="พิมพ์ / PDF"
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-cream border border-sand text-espresso text-xs sm:text-sm font-medium transition-all"

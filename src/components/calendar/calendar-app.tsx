@@ -4,13 +4,12 @@ import { useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   CATEGORY_KEYS,
-  MONTHS_META,
-  YEAR,
   type CalendarEvent,
   type CategoryKey,
 } from "@/data/calendar";
 import * as store from "@/lib/calendar-store";
 import { monthPrefix, parseDate, toDateStr } from "@/lib/dates";
+import { PrintDialog } from "@/components/print/print-dialog";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { useAttempt } from "@/components/ui/use-attempt";
@@ -19,16 +18,10 @@ import { EventDialog, type EventDraft } from "./event-dialog";
 import { Header, type View } from "./header";
 import { MonthGrid } from "./month-grid";
 import { MonthToolbar } from "./month-toolbar";
+import { CalendarSheet, PRINT_OPTIONS } from "./print-sheet";
 import { RoadmapView } from "./roadmap-view";
 import { DayAgenda, MonthChecklist, MonthStats } from "./side-panel";
 import { YearView } from "./year-view";
-
-function printSubtitle(view: View, month: number) {
-  if (view === "year") return "ภาพรวมปฏิทิน 12 เดือน ประจำปี 2027";
-  if (view === "roadmap") return "แผนยุทธศาสตร์รายไตรมาส & วันหยุดราชการปี 2027";
-  const meta = MONTHS_META[month];
-  return `${meta.th} 2570 (${meta.en} ${YEAR}) · ${meta.seasonLabel}`;
-}
 
 export function CalendarApp() {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -43,6 +36,7 @@ export function CalendarApp() {
   );
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { month } = parseDate(selectedDate);
@@ -149,29 +143,18 @@ export function CalendarApp() {
 
   return (
     <>
-      <Header view={view} onAdd={openNewEvent} onOpenData={() => setDataOpen(true)} />
-
-      <div className="hidden print-only px-2 pb-4 mb-4 border-b-2 border-champagne">
-        <div className="flex items-end justify-between">
-          <div>
-            <h1 className="font-editorial text-3xl font-bold text-espresso">
-              W STUDIO WEDDING — 2027 WORK CALENDAR
-            </h1>
-            <p className="text-xs text-taupe">
-              ปฏิทินวางแผนการบริหารงานประจำปี พ.ศ. 2570 · ตำแหน่งผู้จัดการสตูดิโอ
-            </p>
-          </div>
-          <div className="text-right text-sm font-semibold text-goldDark">
-            {printSubtitle(view, month)}
-          </div>
-        </div>
-      </div>
+      <Header
+        view={view}
+        onAdd={openNewEvent}
+        onPrint={() => setPrintOpen(true)}
+        onOpenData={() => setDataOpen(true)}
+      />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         {data.status === "error" && (
           <div
             role="alert"
-            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-terracotta/30 bg-terraSoft px-4 py-3 text-sm text-terracotta no-print"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-terracotta/30 bg-terraSoft px-4 py-3 text-sm text-terracotta"
           >
             <span>โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ</span>
             <button type="button" onClick={store.retry} className="font-medium underline">
@@ -228,7 +211,7 @@ export function CalendarApp() {
         )}
       </main>
 
-      <footer className="border-t border-sand bg-white/70 py-4 mt-8 max-lg:hidden no-print">
+      <footer className="border-t border-sand bg-white/70 py-4 mt-8 max-lg:hidden">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-taupe">
           <div className="flex items-center gap-2">
             <span className="font-editorial font-bold text-espresso text-sm">W STUDIO WEDDING</span>
@@ -252,6 +235,15 @@ export function CalendarApp() {
         onImport={async (file) => void importJson(await file.text())}
         onReset={handleReset}
       />
+      <PrintDialog
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        ready={data.status === "ready"}
+        options={PRINT_OPTIONS}
+        current={view === "month" ? String(month) : view}
+      >
+        {(option) => <CalendarSheet data={data} option={option} />}
+      </PrintDialog>
       <ConfirmDialog request={confirm ?? legacyRequest} onClose={() => setConfirm(null)} />
     </>
   );

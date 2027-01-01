@@ -45,7 +45,7 @@ export function DayAgenda({ date, events, onAdd, onEditEvent }: DayAgendaProps) 
         <button
           type="button"
           onClick={onAdd}
-          className="no-print shrink-0 px-2.5 py-1.5 rounded-xl bg-cream hover:bg-sand/70 text-espresso text-xs font-medium transition-colors"
+          className="shrink-0 px-2.5 py-1.5 rounded-xl bg-cream hover:bg-sand/70 text-espresso text-xs font-medium transition-colors"
         >
           + เพิ่มงาน
         </button>
@@ -58,7 +58,7 @@ export function DayAgenda({ date, events, onAdd, onEditEvent }: DayAgendaProps) 
             <button
               type="button"
               onClick={onAdd}
-              className="no-print mt-2.5 text-xs font-medium text-goldDark hover:underline"
+              className="mt-2.5 text-xs font-medium text-goldDark hover:underline"
             >
               + เพิ่มคิวถ่าย นัดฟิตติ้ง หรือประชุม
             </button>

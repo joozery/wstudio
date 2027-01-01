@@ -40,7 +40,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`group flex items-center justify-between gap-2 rounded-xl border border-sand bg-white text-left text-espresso transition-colors hover:border-champagne focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne/40 data-[state=open]:border-champagne data-[state=open]:ring-2 data-[state=open]:ring-champagne/40 ${className}`}
+        className={`group flex items-center justify-between gap-2 rounded-xl border border-sand bg-white text-left text-espresso transition-colors hover:border-champagne focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne/40 data-[state=open]:border-champagne data-[state=open]:ring-2 data-[state=open]:ring-champagne/40 ${className}`.trimEnd()}
       >
         <span className="truncate">
           <RadixSelect.Value />

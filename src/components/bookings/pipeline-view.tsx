@@ -77,7 +77,7 @@ export function PipelineView({
         </Kpi>
       </div>
 
-      <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm flex flex-col @md:flex-row @md:items-center justify-between gap-3 no-print">
+      <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm flex flex-col @md:flex-row @md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <SearchField
             value={search}
@@ -192,7 +192,7 @@ function BookingCard({ booking, packages, onOpenDate, onEdit, onPay }: BookingCa
   ];
 
   return (
-    <div className="print-break-inside bg-white rounded-2xl border border-sand p-4 @sm:p-5 shadow-sm hover:border-champagne transition-all">
+    <div className="bg-white rounded-2xl border border-sand p-4 @sm:p-5 shadow-sm hover:border-champagne transition-all">
       <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0 @lg:w-4/12">
           <div className="flex items-center gap-2 flex-wrap">
@@ -275,7 +275,7 @@ function BookingCard({ booking, packages, onOpenDate, onEdit, onPay }: BookingCa
               <span>{`${payment.percent}%`}</span>
             </div>
           </div>
-          <div className="flex items-center justify-end gap-2 no-print">
+          <div className="flex items-center justify-end gap-2">
             {payment.balance > 0 && (
               <button
                 type="button"

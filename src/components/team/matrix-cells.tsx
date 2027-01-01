@@ -139,9 +139,7 @@ export function DayCell({
             e.stopPropagation();
             onEditJob(job);
           }}
-          className={`block w-full text-left px-1.5 py-1 rounded-md text-[10px] leading-tight font-medium truncate hover:brightness-95 mb-0.5 ${JOB_TYPES[job.jobType].bar} ${
-            query && matchesJob(job, query) ? "ring-2 ring-espresso" : ""
-          }`}
+          className={`${query && matchesJob(job, query) ? "ring-2 ring-espresso " : ""}block w-full text-left px-1.5 py-1 rounded-md text-[10px] leading-tight font-medium truncate hover:brightness-95 mb-0.5 ${JOB_TYPES[job.jobType].bar}`}
         >
           {job.title}
         </button>

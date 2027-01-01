@@ -54,7 +54,7 @@ export function MonthGrid({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-sand shadow-sm overflow-hidden ${className}`}
+      className={`bg-white rounded-2xl border border-sand shadow-sm overflow-hidden ${className}`.trimEnd()}
     >
       <div className="grid grid-cols-7 bg-cream/75 border-b border-sand text-center">
         {WEEKDAYS.map((d) => (

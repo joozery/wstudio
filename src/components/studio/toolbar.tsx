@@ -84,7 +84,7 @@ export function SearchField({
   inputClass,
 }: SearchFieldProps) {
   return (
-    <div className={`relative flex-1 ${className}`}>
+    <div className={`relative flex-1 ${className}`.trimEnd()}>
       <Icon
         name="search"
         className="w-4 h-4 text-taupe absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -153,7 +153,7 @@ export function FilterChips<K extends string>({
               on ? activeClass : "bg-white text-taupe/60 border-sand/60 line-through"
             }`}
           >
-            <span className={`w-2 h-2 rounded-full ${dot} ${on ? "" : "opacity-40"}`} />
+            <span className={`${on ? "" : "opacity-40 "}w-2 h-2 rounded-full ${dot}`} />
             <span>{label}</span>
           </button>
         );
@@ -172,7 +172,7 @@ export function Legend({ items, dotClass, gap }: LegendProps) {
   return (
     <div className="flex flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5 items-center gap-3 text-[11px] text-taupe">
       {items.map(({ label, dot, labelClass = "" }) => (
-        <span key={label} className={`inline-flex items-center ${gap} ${labelClass}`}>
+        <span key={label} className={`inline-flex items-center ${gap} ${labelClass}`.trimEnd()}>
           <span className={`w-2.5 h-2.5 ${dotClass} ${dot}`} />
           {label}
         </span>
@@ -183,7 +183,7 @@ export function Legend({ items, dotClass, gap }: LegendProps) {
 
 export function ToolbarCard({ children }: { children: ReactNode }) {
   return (
-    <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm space-y-3.5 no-print">
+    <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm space-y-3.5">
       {children}
     </div>
   );

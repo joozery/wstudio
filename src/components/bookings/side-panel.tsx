@@ -71,7 +71,7 @@ export function DayPanel({
         <button
           type="button"
           onClick={onAdd}
-          className="no-print shrink-0 px-2.5 py-1.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-medium transition-colors"
+          className="shrink-0 px-2.5 py-1.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-medium transition-colors"
         >
           + รับจอง
         </button>
@@ -105,7 +105,7 @@ export function DayPanel({
             <button
               type="button"
               onClick={onAdd}
-              className="no-print mt-2 text-xs font-medium text-goldDark hover:underline"
+              className="mt-2 text-xs font-medium text-goldDark hover:underline"
             >
               + รับจองคิวถ่ายวันนี้
             </button>
@@ -175,7 +175,7 @@ function MilestoneCard({ milestone, packageName, onEdit, onPay }: MilestoneCardP
         <p className="text-[11px] text-taupe mt-0.5">{milestoneInfo(milestone)}</p>
       </div>
 
-      <div className="pt-2 border-t border-cream flex items-center justify-between gap-2 no-print">
+      <div className="pt-2 border-t border-cream flex items-center justify-between gap-2">
         <span className="text-[10px] text-taupe">{`AE: ${booking.salesAE || "-"}`}</span>
         <div className="flex items-center gap-1.5">
           {payment.balance > 0 && (
@@ -215,7 +215,7 @@ export function PackageRates({ packages, onOpenPackage }: PackageRatesProps) {
         <button
           type="button"
           onClick={() => onOpenPackage("new")}
-          className="no-print text-[11px] font-medium px-2.5 py-1 rounded-lg bg-cream hover:bg-sand/75 text-espresso transition-colors"
+          className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-cream hover:bg-sand/75 text-espresso transition-colors"
         >
           แก้ไข / เพิ่ม
         </button>

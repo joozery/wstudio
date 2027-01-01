@@ -17,7 +17,7 @@ interface SidebarProps {
 export function Sidebar({ admin, collapsed }: SidebarProps) {
   const pathname = usePathname();
   const logout = useLogout();
-  const labelClass = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? "opacity-0" : ""}`;
+  const labelClass = `${collapsed ? "opacity-0 " : ""}whitespace-nowrap transition-opacity duration-200`;
 
   return (
     <Tooltip.Provider delayDuration={150}>
@@ -48,7 +48,7 @@ export function Sidebar({ admin, collapsed }: SidebarProps) {
                     >
                       <Icon
                         name={item.icon}
-                        className={`w-5 h-5 shrink-0 ${active ? "text-goldDark" : ""}`}
+                        className={`${active ? "text-goldDark " : ""}w-5 h-5 shrink-0`}
                       />
                       <span className={labelClass}>{item.label}</span>
                     </Link>

@@ -8,10 +8,10 @@ import {
   type BookingPackage,
   type MilestoneKey,
 } from "@/data/bookings";
-import { MONTHS_META, YEAR } from "@/data/calendar";
 import { formatBaht, nextBookingCode } from "@/lib/bookings";
 import * as store from "@/lib/bookings-store";
 import { parseDate, toDateStr } from "@/lib/dates";
+import { PrintDialog } from "@/components/print/print-dialog";
 import { StudioPage } from "@/components/studio/page";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { Icon } from "@/components/ui/icons";
@@ -24,6 +24,7 @@ import { DataDialog } from "./data-dialog";
 import { PackageDialog } from "./package-dialog";
 import { PaymentDialog } from "./payment-dialog";
 import { PipelineView } from "./pipeline-view";
+import { BookingsSheet, PRINT_OPTIONS } from "./print-sheet";
 
 const TABS = [
   { view: "calendar", href: "/bookings", label: "ปฏิทินคิวลูกค้า", short: "ปฏิทินคิว" },
@@ -48,10 +49,10 @@ export function BookingsApp() {
   /** Package shown in the package dialog; "new" for an empty form. */
   const [packageId, setPackageId] = useState<string | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { month } = parseDate(selectedDate);
-  const meta = MONTHS_META[month];
 
   function openNewBooking() {
     const defaultPackage = packages[1] ?? packages[0];
@@ -183,13 +184,6 @@ export function BookingsApp() {
     });
   }
 
-  let printSubtitle = "ตารางเช็กวันว่าง & สรุปยอดขายประจำปี 2027";
-  if (view === "calendar") {
-    printSubtitle = `${meta.th} 2570 (${meta.en} ${YEAR}) · โควตาถ่าย ${quota} คิว/วัน`;
-  } else if (view === "pipeline") {
-    printSubtitle = `ทะเบียนแพ็กเกจลูกค้าทั้งหมด (${bookings.length} คู่)`;
-  }
-
   return (
     <>
       <StudioPage
@@ -210,11 +204,7 @@ export function BookingsApp() {
         printTooltip="พิมพ์หรือบันทึกเป็น PDF"
         dataTooltip="ตั้งค่าโควตา / ส่งออก Excel & JSON"
         onOpenData={() => setDataOpen(true)}
-        print={{
-          title: "W STUDIO WEDDING — CLIENT BOOKINGS 2027",
-          description: "ปฏิทินบริหารการจองแพ็กเกจลูกค้า & คิวถ่ายงานทั้งหมด ประจำปี พ.ศ. 2570",
-          subtitle: printSubtitle,
-        }}
+        onPrint={() => setPrintOpen(true)}
         footer={{
           formats: "Export Excel .CSV & .JSON",
           label: "Client Package & Shoot Queue Calendar 2027 (พ.ศ. 2570)",
@@ -295,6 +285,16 @@ export function BookingsApp() {
         onSave={handleSavePackage}
         onDelete={handleDeletePackage}
       />
+      <PrintDialog
+        studio
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        ready={data.status === "ready"}
+        options={PRINT_OPTIONS}
+        current={view === "calendar" ? String(month) : view}
+      >
+        {(option) => <BookingsSheet data={data} option={option} />}
+      </PrintDialog>
       <ConfirmDialog
         request={confirm}
         onClose={() => setConfirm(null)}

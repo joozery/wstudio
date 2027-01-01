@@ -21,7 +21,7 @@ export function ConfirmDialog({ request, onClose, className = "" }: ConfirmDialo
     <AlertDialog.Root open={request !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay
-          className={`fixed inset-0 z-[60] flex items-center justify-center bg-espresso/50 p-4 no-print ${className}`}
+          className={`fixed inset-0 z-[60] flex items-center justify-center bg-espresso/50 p-4 no-print ${className}`.trimEnd()}
         >
           <AlertDialog.Content
             {...returnFocus}

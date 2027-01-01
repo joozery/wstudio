@@ -8,6 +8,7 @@ const SIZES = {
   lg: { overlay: "p-4", panel: "max-w-lg max-h-full", title: "text-base sm:text-lg" },
   "2xl": { overlay: "p-3 sm:p-4", panel: "max-w-2xl max-h-[92vh]", title: "text-base sm:text-lg" },
   "4xl": { overlay: "p-3 sm:p-4", panel: "max-w-4xl max-h-[92vh]", title: "text-base sm:text-lg" },
+  "6xl": { overlay: "p-3 sm:p-4", panel: "max-w-6xl h-full", title: "text-base sm:text-lg" },
 };
 
 interface ModalProps {

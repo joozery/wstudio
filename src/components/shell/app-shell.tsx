@@ -42,7 +42,7 @@ export function AppShell({ admin, defaultCollapsed, children }: AppShellProps) {
           <Icon
             name="left"
             strokeWidth={2.2}
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${collapsed ? "rotate-180" : ""}`}
+            className={`${collapsed ? "rotate-180 " : ""}w-3.5 h-3.5 transition-transform duration-200`}
           />
         </button>
       </aside>

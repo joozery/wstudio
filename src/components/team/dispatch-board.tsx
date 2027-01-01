@@ -48,7 +48,7 @@ export function DispatchBoard({
             {`${DAY_NAMES_TH[weekday]} · ${meta.en} ${day}, ${YEAR}`}
           </p>
         </div>
-        <div className="flex items-center gap-1.5 no-print">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => onAddJob([])}

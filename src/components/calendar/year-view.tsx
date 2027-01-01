@@ -76,7 +76,7 @@ function MiniMonth({ month, eventsByDate, onOpenDate }: MiniMonthProps) {
   const total = days.reduce((sum, d) => sum + d.events.length, 0);
 
   return (
-    <div className="print-break-inside bg-white rounded-2xl border border-sand p-4 shadow-sm hover:border-champagne transition-all flex flex-col">
+    <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm hover:border-champagne transition-all flex flex-col">
       <div
         onClick={() => onOpenDate(toDateStr(month, 1))}
         className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-cream cursor-pointer group"

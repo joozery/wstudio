@@ -60,7 +60,7 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
         {QUARTERLY_ROADMAP.map((item) => (
           <div
             key={item.q}
-            className="print-break-inside bg-white rounded-2xl border border-sand p-5 shadow-sm flex flex-col"
+            className="bg-white rounded-2xl border border-sand p-5 shadow-sm flex flex-col"
           >
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-cream">
               <div>
@@ -112,7 +112,7 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
                 <th className="py-3 px-4 font-semibold">วันที่</th>
                 <th className="py-3 px-4 font-semibold">วันหยุด / เทศกาล</th>
                 <th className="py-3 px-4 font-semibold">คำแนะนำสำหรับผู้จัดการ W Studio</th>
-                <th className="py-3 px-4 font-semibold text-right no-print">ดูในปฏิทิน</th>
+                <th className="py-3 px-4 font-semibold text-right">ดูในปฏิทิน</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cream text-xs sm:text-sm">
@@ -128,7 +128,7 @@ export function RoadmapView({ data, onOpenDate }: RoadmapViewProps) {
                     </td>
                     <td className="py-3 px-4 font-semibold text-terracotta">{h.title}</td>
                     <td className="py-3 px-4 text-taupe">{h.tip}</td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap no-print">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => onOpenDate(h.date)}
