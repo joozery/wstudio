@@ -2,6 +2,7 @@ import "server-only";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
+import { MongoError } from "mongodb";
 import { adminRoutes } from "./routes/admins";
 import { authRoutes, requireAdmin } from "./routes/auth";
 import { bookingRoutes } from "./routes/bookings";
@@ -28,5 +29,7 @@ api.onError((err, c) => {
     return c.json({ error: err.message || "คำขอไม่ถูกต้อง" }, err.status);
   }
   console.error(err);
-  return c.json({ error: "เชื่อมต่อฐานข้อมูลไม่สำเร็จ" }, 500);
+  const error =
+    err instanceof MongoError ? "เชื่อมต่อฐานข้อมูลไม่สำเร็จ" : "ระบบขัดข้อง กรุณาลองใหม่";
+  return c.json({ error }, 500);
 });
