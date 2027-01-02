@@ -43,7 +43,13 @@ export interface Deal {
   /** Salesperson id; that person may have been deleted since. */
   spId: string;
   couple: string;
+  /** These two are missing on deals of the earlier sales calendar. */
+  phone?: string;
+  lineId?: string;
+  /** Name of the package, or whatever else was sold. */
   pkg: string;
+  /** Id of the booking package; empty or missing when something else was sold. */
+  packageType?: string;
   channel: (typeof SALES_CHANNELS)[number]['value'];
   dealValue: number;
   paidAmount: number;

@@ -1,14 +1,12 @@
 import { PACKAGE_THEMES } from "@/data/bookings";
 import { MONTHS_META, YEAR } from "@/data/calendar";
 import { HOLIDAYS_2027 } from "@/data/holidays";
-import type { CommissionBasis, Deal, Salesperson } from "@/data/sales";
+import type { Deal, Salesperson } from "@/data/sales";
 import { formatBaht } from "@/lib/bookings";
 import { DAY_NAMES_TH, parseDate } from "@/lib/dates";
 import {
-  getCommission,
   getSalesLabel,
   getTotals,
-  PAYOUT_BADGES,
   type PersonResult,
 } from "@/lib/sales";
 
@@ -16,9 +14,6 @@ interface DayDealsProps {
   date: string;
   deals: Deal[];
   salespeople: Salesperson[];
-  basis: CommissionBasis;
-  isCutoff: boolean;
-  isPayday: boolean;
   onAdd: () => void;
   onEdit: (deal: Deal) => void;
 }
@@ -27,24 +22,13 @@ export function DayDeals({
   date,
   deals,
   salespeople,
-  basis,
-  isCutoff,
-  isPayday,
   onAdd,
   onEdit,
 }: DayDealsProps) {
   const { month, day, weekday } = parseDate(date);
   const meta = MONTHS_META[month];
-  const totals = getTotals(deals, basis);
-  const notes = [
-    isCutoff && "วันตัดรอบคำนวณค่าคอมมิชชันประจำเดือน",
-    isPayday && "วันโอนค่าคอมมิชชัน",
-    HOLIDAYS_2027[date],
-  ].filter(Boolean);
-
-  let noteColor = "bg-terraSoft border-terracotta/20 text-terracotta";
-  if (isCutoff) noteColor = "bg-amberSoft border-champagne/40 text-goldDark";
-  else if (isPayday) noteColor = "bg-sageSoft border-sage/30 text-sage";
+  const totals = getTotals(deals);
+  const holiday = HOLIDAYS_2027[date];
 
   return (
     <div className="bg-white rounded-2xl border border-sand p-4 @sm:p-5 shadow-sm">
@@ -69,9 +53,9 @@ export function DayDeals({
         </button>
       </div>
 
-      {notes.length > 0 && (
-        <div className={`mt-3 px-3 py-2 rounded-xl border text-xs font-medium ${noteColor}`}>
-          {notes.join(" · ")}
+      {holiday && (
+        <div className="mt-3 px-3 py-2 rounded-xl border text-xs font-medium bg-terraSoft border-terracotta/20 text-terracotta">
+          {holiday}
         </div>
       )}
 
@@ -81,8 +65,8 @@ export function DayDeals({
           <div className="text-sm font-bold text-espresso mt-0.5">{formatBaht(totals.sales)}</div>
         </div>
         <div className="p-2.5 rounded-xl bg-sageSoft/70 border border-sage/20">
-          <div className="text-[10px] text-sage">ค่าคอมฯ วันนี้</div>
-          <div className="text-sm font-bold text-sage mt-0.5">{formatBaht(totals.commission)}</div>
+          <div className="text-[10px] text-sage">รับเงินจริงวันนี้</div>
+          <div className="text-sm font-bold text-sage mt-0.5">{formatBaht(totals.collected)}</div>
         </div>
       </div>
 
@@ -104,7 +88,6 @@ export function DayDeals({
             key={deal.id}
             deal={deal}
             seller={getSalesLabel(salespeople, deal.spId)}
-            commission={getCommission(deal, basis)}
             onEdit={() => onEdit(deal)}
           />
         ))}
@@ -116,11 +99,10 @@ export function DayDeals({
 interface DealCardProps {
   deal: Deal;
   seller: ReturnType<typeof getSalesLabel>;
-  commission: number;
   onEdit: () => void;
 }
 
-function DealCard({ deal, seller, commission, onEdit }: DealCardProps) {
+function DealCard({ deal, seller, onEdit }: DealCardProps) {
   return (
     <button
       type="button"
@@ -133,11 +115,6 @@ function DealCard({ deal, seller, commission, onEdit }: DealCardProps) {
         >
           <span className={`w-1.5 h-1.5 rounded-full ${seller.dot}`} />
           {seller.name}
-        </span>
-        <span
-          className={`shrink-0 text-[10px] font-medium px-2 py-0.5 rounded-full ${PAYOUT_BADGES[deal.payoutStatus]}`}
-        >
-          {deal.payoutStatus}
         </span>
       </span>
       <span className="flex items-baseline justify-between gap-1 mt-1.5">
@@ -153,9 +130,11 @@ function DealCard({ deal, seller, commission, onEdit }: DealCardProps) {
         <span className="text-taupe">
           รับจริง: <strong className="text-espresso">{formatBaht(deal.paidAmount)}</strong>
         </span>
-        <span className="text-sage font-semibold">
-          {`คอมฯ ${deal.rate}% = ${formatBaht(commission)}`}
-        </span>
+        {deal.dealValue > deal.paidAmount && (
+          <span className="text-amberTone font-semibold">
+            {`ค้าง ${formatBaht(deal.dealValue - deal.paidAmount)}`}
+          </span>
+        )}
       </span>
     </button>
   );
@@ -174,12 +153,12 @@ export function Leaderboard({ results, onOpenPerson }: LeaderboardProps) {
       <div className="space-y-2 mt-3">
         {results
           .toSorted((a, b) => b.sales - a.sales)
-          .map(({ person, sales, percent, monthsHit, payout }, index) => (
+          .map(({ person, sales, collected, percent, monthsHit }, index) => (
             <button
               key={person.id}
               type="button"
               onClick={() => onOpenPerson(person.id)}
-              title={`แก้ไขเป้าและเรทคอมฯ ของ ${person.name}`}
+              title={`แก้ไขเป้าของ ${person.name}`}
               className="block w-full text-left p-2.5 rounded-xl bg-white border border-sand/80 hover:border-champagne transition-all"
             >
               <span className="flex items-center justify-between gap-2 text-xs">
@@ -204,7 +183,7 @@ export function Leaderboard({ results, onOpenPerson }: LeaderboardProps) {
               </span>
               <span className="flex items-center justify-between gap-2 text-[10px] text-taupe">
                 <span>{`เป้า ${formatBaht(person.monthlyTarget)} (${percent}%)`}</span>
-                <span className="text-goldDark font-semibold">{`คอมฯ ${formatBaht(payout)}`}</span>
+                <span>{`รับจริง ${formatBaht(collected)}`}</span>
               </span>
             </button>
           ))}

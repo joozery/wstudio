@@ -2,10 +2,8 @@ import { YEAR } from "@/data/calendar";
 import {
   DEFAULT_SALES_SETTINGS,
   type Deal,
-  type PayoutStatus,
   type SalesData,
   type Salesperson,
-  type SalesSettings,
 } from "@/data/sales";
 import { downloadJson, parseBackup } from "./files";
 import { createRemoteStore, removeById, upsertById } from "./remote-store";
@@ -38,14 +36,6 @@ export async function deleteDeal(id: string) {
   update(({ deals }) => ({ deals: removeById(deals, id) }));
 }
 
-/** Changes only the status, so other changes to these deals are kept. */
-export async function setPayoutStatus(ids: string[], payoutStatus: PayoutStatus) {
-  await write("PUT", "/deal-payouts", { ids, payoutStatus });
-  update(({ deals }) => ({
-    deals: deals.map((deal) => (ids.includes(deal.id) ? { ...deal, payoutStatus } : deal)),
-  }));
-}
-
 export async function saveSalesperson(draft: Draft<Salesperson>) {
   const saved = await save<Salesperson>("/salespeople", "sp", draft);
   update(({ salespeople }) => ({ salespeople: upsertById(salespeople, saved) }));
@@ -55,11 +45,6 @@ export async function saveSalesperson(draft: Draft<Salesperson>) {
 export async function deleteSalesperson(id: string) {
   await write("DELETE", `/salespeople/${encodeURIComponent(id)}`);
   update(({ salespeople }) => ({ salespeople: removeById(salespeople, id) }));
-}
-
-export async function saveSettings(settings: SalesSettings) {
-  await write("PUT", "/sales-settings", settings);
-  update(settings);
 }
 
 const replaceData = (data: Partial<SalesData>) =>
@@ -88,8 +73,8 @@ export const exportCsv = () => downloadDealsCsv(getSnapshot());
 
 export function exportJson() {
   const { commBasis, cutoffDay, salespeople, deals } = getSnapshot();
-  downloadJson("W-Studio-Sales-Commission-2027.json", {
-    studio: "W Studio Wedding — Sales & Commission 2027",
+  downloadJson("W-Studio-Sales-2027.json", {
+    studio: "W Studio Wedding — Sales 2027",
     year: YEAR,
     exportedAt: new Date().toISOString(),
     commBasis,

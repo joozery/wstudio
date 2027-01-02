@@ -29,7 +29,11 @@ export const PRINT_OPTIONS = [
   { value: "roadmap", label: "แผนบริหาร & วันหยุดทั้งปี" },
 ];
 
-const EVENT_COLUMNS: Column<CalendarEvent>[] = [
+/** An event, or a team job, which has a name only. */
+type PrintItem = Pick<CalendarEvent, "id" | "date" | "title" | "category"> &
+  Partial<Pick<CalendarEvent, "time" | "status" | "note">>;
+
+const EVENT_COLUMNS: Column<PrintItem>[] = [
   { head: "วันที่", width: "10%", cell: (ev) => printDate(ev.date) },
   { head: "เวลา", width: "11%", cell: (ev) => ev.time },
   { head: "รายการ", width: "29%", cell: (ev) => <b className="font-semibold">{ev.title}</b> },
@@ -41,7 +45,7 @@ const EVENT_COLUMNS: Column<CalendarEvent>[] = [
     ),
   },
   { head: "สถานะ", width: "9%", cell: (ev) => ev.status },
-  { head: "หมายเหตุ", cell: (ev) => ev.note },
+  { head: "หมายเหตุ", cell: (ev) => ev.note ?? "คิวทีมงาน" },
 ];
 
 const HOLIDAY_COLUMNS: Column<CalendarEvent>[] = [
@@ -53,17 +57,22 @@ const HOLIDAY_COLUMNS: Column<CalendarEvent>[] = [
 const eventsOf = (data: CalendarData, month: number) =>
   data.events.filter((ev) => ev.date.startsWith(monthPrefix(month))).sort(byDate);
 
+const itemsOf = (data: CalendarData, jobs: CalendarJob[], month: number): PrintItem[] =>
+  [...jobs.filter((job) => job.date.startsWith(monthPrefix(month))), ...eventsOf(data, month)].sort(
+    byDate,
+  );
+
 const countDone = (checks: boolean[]) => `${checks.filter(Boolean).length}/${checks.length}`;
 
 interface CalendarSheetProps {
   data: CalendarData;
-  /** Team jobs, shown by name in the month's grid. */
+  /** Team jobs, shown by name only. */
   jobs: CalendarJob[];
   option: string;
 }
 
 export function CalendarSheet({ data, jobs, option }: CalendarSheetProps) {
-  if (option === "year") return <YearSheet data={data} />;
+  if (option === "year") return <YearSheet data={data} jobs={jobs} />;
   if (option === "roadmap") return <RoadmapSheet data={data} />;
   return <MonthSheet data={data} jobs={jobs} month={Number(option)} />;
 }
@@ -76,6 +85,7 @@ interface MonthSheetProps {
 
 function MonthSheet({ data, jobs, month }: MonthSheetProps) {
   const events = eventsOf(data, month);
+  const items = itemsOf(data, jobs, month);
   const checks = getMonthChecks(data.checklists, month);
   const meta = MONTHS_META[month];
   const plan = getPlan(data.plans, monthPlanId(month));
@@ -84,7 +94,7 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
       title={`ปฏิทินงาน ${monthTitle(month)}`}
       subtitle={`${meta.seasonLabel} · ${plan.title}`}
       stats={[
-        { label: "รายการทั้งหมด", value: events.length },
+        { label: "รายการทั้งหมด", value: items.length },
         { label: "เช็กลิสต์", value: countDone(checks) },
       ]}
     >
@@ -104,7 +114,7 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
         }
       />
       <Section title="รายละเอียดทุกรายการ">
-        <Table columns={EVENT_COLUMNS} rows={events} empty="ไม่มีรายการในเดือนนี้" />
+        <Table columns={EVENT_COLUMNS} rows={items} empty="ไม่มีรายการในเดือนนี้" />
       </Section>
       <Section title="แผนบริหารประจำเดือน">
         <PlanItems items={plan.items} />
@@ -125,23 +135,23 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
   );
 }
 
-function YearSheet({ data }: { data: CalendarData }) {
+function YearSheet({ data, jobs }: Omit<CalendarSheetProps, "option">) {
   return (
     <Sheet
       title="ปฏิทินงานทั้งปี พ.ศ. 2570 (2027)"
       subtitle="ทุกรายการ เรียงตามเดือนและวันที่"
-      stats={[{ label: "รายการทั้งหมด", value: data.events.length }]}
+      stats={[{ label: "รายการทั้งหมด", value: data.events.length + jobs.length }]}
     >
       {MONTHS_META.map((meta, month) => {
-        const events = eventsOf(data, month);
+        const items = itemsOf(data, jobs, month);
         const done = countDone(getMonthChecks(data.checklists, month));
         return (
           <Section
             key={meta.en}
-            title={`${monthTitle(month)} · ${events.length} รายการ`}
+            title={`${monthTitle(month)} · ${items.length} รายการ`}
             note={`${getPlan(data.plans, monthPlanId(month)).title} · เช็กลิสต์ ${done}`}
           >
-            <Table columns={EVENT_COLUMNS} rows={events} empty="ไม่มีรายการในเดือนนี้" />
+            <Table columns={EVENT_COLUMNS} rows={items} empty="ไม่มีรายการในเดือนนี้" />
           </Section>
         );
       })}

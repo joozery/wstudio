@@ -59,15 +59,13 @@ export function CalendarApp() {
   );
   const eventsByDate = Map.groupBy(monthEvents, (ev) => ev.date);
   const jobs = toCalendarJobs(team);
-  const jobsByDate = Map.groupBy(
-    jobs.filter(
-      (job) =>
-        job.date.startsWith(monthPrefix(month)) &&
-        activeCategories.has(job.category) &&
-        job.title.toLowerCase().includes(query),
-    ),
-    (job) => job.date,
+  const monthJobs = jobs.filter(
+    (job) =>
+      job.date.startsWith(monthPrefix(month)) &&
+      activeCategories.has(job.category) &&
+      job.title.toLowerCase().includes(query),
   );
+  const jobsByDate = Map.groupBy(monthJobs, (job) => job.date);
 
   function retry() {
     if (data.status === "error") void store.retry();
@@ -233,7 +231,7 @@ export function CalendarApp() {
                   onAdd={openNewEvent}
                   onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
                 />
-                <MonthStats events={monthEvents} />
+                <MonthStats items={[...monthJobs, ...monthEvents]} />
                 <MonthChecklist
                   checks={store.getMonthChecks(data.checklists, month)}
                   onToggle={(index) => attempt(() => store.toggleChecklistItem(month, index))}
@@ -245,7 +243,7 @@ export function CalendarApp() {
 
         {view === "year" && (
           <section className="space-y-5">
-            <YearView events={data.events} plans={data.plans} onOpenDate={openDate} />
+            <YearView items={[...jobs, ...data.events]} plans={data.plans} onOpenDate={openDate} />
           </section>
         )}
 

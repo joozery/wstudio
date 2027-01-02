@@ -2,17 +2,13 @@ import "server-only";
 import { HTTPException } from "hono/http-exception";
 import * as sales from "../sales";
 import {
-  dealPayoutsSchema,
   dealSchema,
   parseImportedDeals,
   parseImportedSalespeople,
   salesImportSchema,
   salespersonSchema,
-  salesSettingsSchema,
 } from "../schema";
 import { addListRoutes, createRoutes, readJson, validate } from "./http";
-
-const DEAL_GONE = "รายการขายนี้ถูกลบไปแล้ว";
 
 export const salesRoutes = createRoutes();
 
@@ -38,19 +34,6 @@ salesRoutes.put("/sales-data", async (c) => {
   return c.json({ data, skipped });
 });
 
-salesRoutes.put("/sales-settings", async (c) => {
-  await sales.saveSettings(validate(salesSettingsSchema, await readJson(c)));
-  return c.body(null, 204);
-});
-
-salesRoutes.put("/deal-payouts", async (c) => {
-  const { ids, payoutStatus } = validate(dealPayoutsSchema, await readJson(c));
-  if (!(await sales.setPayoutStatus(ids, payoutStatus))) {
-    throw new HTTPException(404, { message: DEAL_GONE });
-  }
-  return c.body(null, 204);
-});
-
 salesRoutes.delete("/salespeople/:id", async (c) => {
   if (!(await sales.deleteSalesperson(c.req.param("id")))) {
     throw new HTTPException(400, { message: "ต้องมีรายชื่อเซลล์อย่างน้อย 1 คนในระบบ" });
@@ -65,4 +48,4 @@ addListRoutes(
   sales.salespeople,
   "รายชื่อเซลล์นี้ถูกลบไปแล้ว",
 );
-addListRoutes(salesRoutes, "/deals", dealSchema, sales.deals, DEAL_GONE);
+addListRoutes(salesRoutes, "/deals", dealSchema, sales.deals, "รายการขายนี้ถูกลบไปแล้ว");

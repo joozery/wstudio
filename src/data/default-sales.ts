@@ -19,7 +19,7 @@ export const DEFAULT_DEALS: Deal[] = [
   { id: 'dl-108', code: 'SL27-008', date: '2027-01-21', spId: 'sp-1', couple: 'คุณมิว - คุณเจตน์', pkg: 'All-Inclusive Royal', channel: 'Walk-in หน้าร้าน', dealValue: 95000, paidAmount: 95000, rate: 4.5, payoutStatus: 'อนุมัติจ่าย', note: 'ยอดสะสมคุณแนนทะลุเป้า ม.ค. 350,000!' },
   { id: 'dl-109', code: 'SL27-009', date: '2027-01-23', spId: 'sp-4', couple: 'คุณฟ้า - คุณบิ๊ก', pkg: 'Pre-Wedding Outdoor + Studio', channel: 'Facebook / IG Ads', dealValue: 49000, paidAmount: 25000, rate: 3.5, payoutStatus: 'รอตัดรอบ', note: 'เพิ่มชุดไทยถ่ายเพิ่ม 1 ชุด' },
   { id: 'dl-110', code: 'SL27-010', date: '2027-01-24', spId: 'sp-3', couple: 'คุณจูน - คุณอ๊อฟ', pkg: 'Bridal Gown & Suit VIP', channel: 'Walk-in หน้าร้าน', dealValue: 42000, paidAmount: 42000, rate: 3.5, payoutStatus: 'รอตัดรอบ', note: 'ชุดเจ้าสาวพิธีเช้า-เย็นครบเซ็ต' },
-  { id: 'dl-111', code: 'SL27-011', date: '2027-01-28', spId: 'sp-2', couple: 'คุณป่าน - คุณโอม', pkg: 'Wedding Day Cinema & Photo', channel: 'ลูกค้าเก่าแนะนำ', dealValue: 55000, paidAmount: 30000, rate: 4.0, payoutStatus: 'รอตัดรอบ', note: 'ปิดขายหลังวันตัดรอบ (พิจารณาเข้ายอด ม.ค./ก.พ.)' },
+  { id: 'dl-111', code: 'SL27-011', date: '2027-01-28', spId: 'sp-2', couple: 'คุณป่าน - คุณโอม', pkg: 'Wedding Day Cinema & Photo', channel: 'ลูกค้าเก่าแนะนำ', dealValue: 55000, paidAmount: 30000, rate: 4.0, payoutStatus: 'รอตัดรอบ', note: '' },
 
   // February 2027 (Valentine Peak)
   { id: 'dl-201', code: 'SL27-012', date: '2027-02-06', spId: 'sp-1', couple: 'คุณเฟิร์น - คุณแบงค์', pkg: 'All-Inclusive Royal', channel: 'Walk-in หน้าร้าน', dealValue: 92000, paidAmount: 50000, rate: 4.5, payoutStatus: 'รอตัดรอบ', note: 'โปรอั่งเปาตรุษจีน' },
@@ -28,7 +28,7 @@ export const DEFAULT_DEALS: Deal[] = [
   { id: 'dl-204', code: 'SL27-015', date: '2027-02-20', spId: 'sp-3', couple: 'คุณพลอย - คุณเดี่ยว', pkg: 'Bridal Gown & Suit VIP', channel: 'Walk-in หน้าร้าน', dealValue: 68000, paidAmount: 40000, rate: 3.5, payoutStatus: 'รอตัดรอบ', note: 'Walk-in หยุดยาวมาฆบูชา' },
 
   // March 2027 (Wedding Fair Boost)
-  { id: 'dl-301', code: 'SL27-016', date: '2027-03-20', spId: 'sp-1', couple: 'คุณแคท - คุณปอ', pkg: 'All-Inclusive Royal (Fair VIP)', channel: 'Wedding Fair', dealValue: 120000, paidAmount: 60000, rate: 5.0, payoutStatus: 'รอตัดรอบ', note: 'ปิดดีลหน้าบูธ Wedding Fair (เรทพิเศษงานแฟร์ 5%)' },
+  { id: 'dl-301', code: 'SL27-016', date: '2027-03-20', spId: 'sp-1', couple: 'คุณแคท - คุณปอ', pkg: 'All-Inclusive Royal (Fair VIP)', channel: 'Wedding Fair', dealValue: 120000, paidAmount: 60000, rate: 5.0, payoutStatus: 'รอตัดรอบ', note: 'ปิดดีลหน้าบูธ Wedding Fair' },
   { id: 'dl-302', code: 'SL27-017', date: '2027-03-20', spId: 'sp-2', couple: 'คุณนัท - คุณบอม', pkg: 'Pre-Wedding Outdoor + Studio', channel: 'Wedding Fair', dealValue: 48000, paidAmount: 24000, rate: 4.5, payoutStatus: 'รอตัดรอบ', note: 'ปิดดีลหน้าบูธ Wedding Fair' },
   { id: 'dl-303', code: 'SL27-018', date: '2027-03-21', spId: 'sp-3', couple: 'คุณวิว - คุณมาร์ค', pkg: 'Bridal Gown & Suit VIP', channel: 'Wedding Fair', dealValue: 55000, paidAmount: 30000, rate: 4.0, payoutStatus: 'รอตัดรอบ', note: 'จองตัดเช่าชุดเจ้าสาวหน้าบูธ' },
 

@@ -1,16 +1,23 @@
 import { useState, useSyncExternalStore } from "react";
 import { Popover } from "radix-ui";
+import type { Deal } from "@/data/sales";
 import { formatShortDate } from "@/lib/bookings";
 import * as salesStore from "@/lib/sales-store";
 import { Icon } from "@/components/ui/icons";
-import { LABEL_ACTION } from "./label-dialog";
 
-/** Picks a customer's name from the sales records instead of typing it again. */
-export function CouplePicker({ onPick }: { onPick: (couple: string) => void }) {
+interface CouplePickerProps {
+  /** `seller` is the salesperson's name, left out when that person was deleted. */
+  onPick: (deal: Deal, seller?: string) => void;
+}
+
+/** Picks a customer from the sales records instead of typing the details again. */
+export function CouplePicker({ onPick }: CouplePickerProps) {
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root modal open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className={`${LABEL_ACTION} mb-1`}>เลือกจากบันทึกยอดขาย</Popover.Trigger>
+      <Popover.Trigger className="mb-1 text-[11px] font-medium text-goldDark hover:underline">
+        เลือกจากบันทึกยอดขาย
+      </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="end"
@@ -20,8 +27,8 @@ export function CouplePicker({ onPick }: { onPick: (couple: string) => void }) {
           className="studio-palette z-[60] w-[min(24rem,calc(100vw-24px))] max-h-[min(22rem,var(--radix-popover-content-available-height))] flex flex-col overflow-hidden rounded-2xl border border-sand bg-white text-espresso shadow-2xl focus:outline-none"
         >
           <CoupleList
-            onPick={(couple) => {
-              onPick(couple);
+            onPick={(deal, seller) => {
+              onPick(deal, seller);
               setOpen(false);
             }}
           />
@@ -32,8 +39,8 @@ export function CouplePicker({ onPick }: { onPick: (couple: string) => void }) {
 }
 
 /** Loads the sales records once the list is opened. */
-function CoupleList({ onPick }: { onPick: (couple: string) => void }) {
-  const { deals, status } = useSyncExternalStore(
+function CoupleList({ onPick }: CouplePickerProps) {
+  const { deals, salespeople, status } = useSyncExternalStore(
     salesStore.subscribe,
     salesStore.getSnapshot,
     salesStore.getServerSnapshot,
@@ -91,7 +98,12 @@ function CoupleList({ onPick }: { onPick: (couple: string) => void }) {
             <li key={deal.id}>
               <button
                 type="button"
-                onClick={() => onPick(deal.couple)}
+                onClick={() =>
+                  onPick(
+                    deal,
+                    salespeople.find((person) => person.id === deal.spId)?.name,
+                  )
+                }
                 className="w-full text-left px-3 py-2 rounded-xl hover:bg-ivory focus-visible:bg-ivory transition-colors"
               >
                 <span className="block text-sm font-medium truncate">{deal.couple}</span>

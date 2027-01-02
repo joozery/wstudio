@@ -35,7 +35,6 @@ import {
   SALES_CHANNELS,
   type Deal,
   type Salesperson,
-  type SalesSettings,
 } from "@/data/sales";
 import { MIN_PASSWORD_LENGTH } from "@/lib/admins";
 import type { Checklists } from "@/lib/calendar-store";
@@ -163,7 +162,7 @@ export const bookingSchema = z.object({
   note: longText,
 }) satisfies z.ZodType<Booking>;
 
-const rate = z.number().min(0).max(MAX_RATE, `เรทคอมฯ ใส่ได้ไม่เกิน ${MAX_RATE}%`);
+const rate = z.number().min(0).max(MAX_RATE, `เรทใส่ได้ไม่เกิน ${MAX_RATE}%`);
 
 export const salespersonSchema = z.object({
   id,
@@ -181,7 +180,10 @@ export const dealSchema = z.object({
   date,
   spId: id,
   couple: title,
+  phone: shortText.optional(),
+  lineId: shortText.optional(),
   pkg: shortText,
+  packageType: shortText.optional(),
   channel: z.enum(valuesOf(SALES_CHANNELS)),
   dealValue: money,
   paidAmount: money,
@@ -189,16 +191,6 @@ export const dealSchema = z.object({
   payoutStatus: z.enum(valuesOf(PAYOUT_STATUSES)),
   note: longText,
 }) satisfies z.ZodType<Deal>;
-
-export const dealPayoutsSchema = z.object({
-  ids: z.array(id).min(1).max(10000),
-  payoutStatus: dealSchema.shape.payoutStatus,
-});
-
-export const salesSettingsSchema = z.object({
-  commBasis: z.enum(COMMISSION_BASES),
-  cutoffDay: z.number().int().min(1).max(31),
-}) satisfies z.ZodType<SalesSettings>;
 
 /** The prefix keeps ids from overlapping with the built-in ones. */
 const labelSchema = (idPrefix: string) =>
@@ -297,10 +289,13 @@ const importedSalespersonSchema = salespersonSchema.extend({
   theme: z.enum(PACKAGE_THEME_KEYS).catch("gold"),
 });
 
-// The amounts and the rate stay strict: a guess there would pay out the wrong commission.
+// The amounts and the rate stay strict: a guess there would change the figures.
 const importedDealSchema = dealSchema.extend({
   code: optionalText,
+  phone: shortText.optional().catch(undefined),
+  lineId: shortText.optional().catch(undefined),
   pkg: optionalText,
+  packageType: shortText.optional().catch(undefined),
   channel: z.enum(valuesOf(SALES_CHANNELS)).catch("LINE OA"),
   payoutStatus: z.enum(valuesOf(PAYOUT_STATUSES)).catch("รอตัดรอบ"),
   note: optionalText,

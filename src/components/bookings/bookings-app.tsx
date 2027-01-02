@@ -14,7 +14,6 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dial
 import { Icon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useAttempt } from "@/components/ui/use-attempt";
-import { AvailabilityView } from "./availability-view";
 import { BookingDialog, type BookingDraft } from "./booking-dialog";
 import { CalendarView } from "./calendar-view";
 import { DataDialog } from "./data-dialog";
@@ -23,7 +22,7 @@ import { PaymentDialog } from "./payment-dialog";
 import { BookingsSheet, PRINT_OPTIONS } from "./print-sheet";
 import { getTabs } from "./tabs";
 
-export function BookingsApp({ view }: { view: string }) {
+export function BookingsApp() {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const { bookings, packages, dailyShootQuota: quota } = data;
   const showToast = useToast();
@@ -67,11 +66,6 @@ export function BookingsApp({ view }: { view: string }) {
     });
   }
 
-  function openDate(date: string) {
-    setSelectedDate(date);
-    window.history.pushState(null, "", "/bookings");
-  }
-
   async function handleSave(booking: BookingDraft) {
     const { id } = booking;
     const saved = await attempt(() =>
@@ -87,7 +81,7 @@ export function BookingsApp({ view }: { view: string }) {
     showToast(
       id
         ? `อัปเดตข้อมูล ${booking.coupleName} เรียบร้อยแล้ว`
-        : `รับจองแพ็กเกจ ${booking.coupleName} ลงปฏิทินแล้ว`,
+        : `จองคิว ${booking.coupleName} ลงปฏิทินแล้ว`,
     );
   }
 
@@ -179,8 +173,8 @@ export function BookingsApp({ view }: { view: string }) {
         title="จองแพ็กเกจ"
         badge="CLIENT BOOKINGS · 2027 (พ.ศ. 2570)"
         description="ระบบปฏิทินบริหารการจองแพ็กเกจลูกค้า คิวถ่ายพรีเวดดิ้ง/สตูดิโอ ฟิตติ้ง ส่งงาน และติดตามยอดมัดจำ"
-        tabs={getTabs(view)}
-        addLabel="รับจองแพ็กเกจใหม่"
+        tabs={getTabs("calendar")}
+        addLabel="จองคิวลูกค้า"
         onAdd={openNewBooking}
         action={{
           icon: <Icon name="tag" className="w-4 h-4 text-goldDark" />,
@@ -201,24 +195,19 @@ export function BookingsApp({ view }: { view: string }) {
         onRetry={store.retry}
       >
         <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 @sm:px-6 py-5">
-          {view === "calendar" && (
-            <CalendarView
-              data={data}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              search={search}
-              onSearchChange={setSearch}
-              milestones={milestones}
-              onMilestonesChange={setMilestones}
-              onAdd={openNewBooking}
-              onEdit={setDraft}
-              onPay={(booking) => setPaymentId(booking.id)}
-              onOpenPackage={setPackageId}
-            />
-          )}
-          {view === "availability" && (
-            <AvailabilityView data={data} onOpenDate={openDate} onExportCsv={exportCsv} />
-          )}
+          <CalendarView
+            data={data}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            search={search}
+            onSearchChange={setSearch}
+            milestones={milestones}
+            onMilestonesChange={setMilestones}
+            onAdd={openNewBooking}
+            onEdit={setDraft}
+            onPay={(booking) => setPaymentId(booking.id)}
+            onOpenPackage={setPackageId}
+          />
         </main>
       </StudioPage>
 
@@ -269,7 +258,7 @@ export function BookingsApp({ view }: { view: string }) {
         onClose={() => setPrintOpen(false)}
         ready={data.status === "ready"}
         options={PRINT_OPTIONS}
-        current={view === "calendar" ? String(month) : view}
+        current={String(month)}
       >
         {(option) => <BookingsSheet data={data} option={option} />}
       </PrintDialog>

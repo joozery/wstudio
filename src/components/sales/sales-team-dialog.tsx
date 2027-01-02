@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PACKAGE_THEMES, PACKAGE_THEME_KEYS } from "@/data/bookings";
-import { MAX_RATE, type Salesperson } from "@/data/sales";
+import type { Salesperson } from "@/data/sales";
 import { formatBaht } from "@/lib/bookings";
 import type { Draft } from "@/lib/sales-store";
 import { FORM_FIELD, FORM_LABEL, SECTION_TITLE } from "@/components/studio/styles";
@@ -41,8 +41,8 @@ export function SalesTeamDialog({
       studio
       open={personId !== null}
       onClose={onClose}
-      title="ทีมเซลล์ & เรทคอมมิชชัน"
-      description="กำหนดเป้ายอดขาย เรทคอมฯ และโบนัสของเซลล์แต่ละคน"
+      title="ทีมเซลล์ & เป้ายอดขาย"
+      description="กำหนดเป้ายอดขายต่อเดือนของเซลล์แต่ละคน"
       size="4xl"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-y-auto divide-y lg:divide-y-0 lg:divide-x divide-sand">
@@ -86,7 +86,7 @@ interface PersonCardProps {
 }
 
 function PersonCard({ person, editing, onSelect }: PersonCardProps) {
-  const { dot, badge } = PACKAGE_THEMES[person.theme];
+  const { dot } = PACKAGE_THEMES[person.theme];
   return (
     <button
       type="button"
@@ -108,17 +108,11 @@ function PersonCard({ person, editing, onSelect }: PersonCardProps) {
             <span className="block text-[11px] text-taupe truncate">{person.role}</span>
           </span>
         </span>
-        <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full border ${badge}`}>
-          {`คอมฯ ${person.baseRate}%`}
-        </span>
       </span>
       <span className="mt-2 pt-2 border-t border-cream flex items-center justify-between gap-2 text-[11px] text-taupe">
         <span>
           เป้า/เดือน:{" "}
           <strong className="text-espresso">{formatBaht(person.monthlyTarget)}</strong>
-        </span>
-        <span>
-          โบนัสถึงเป้า: <strong className="text-sage">{`+${formatBaht(person.targetBonus)}`}</strong>
         </span>
       </span>
     </button>
@@ -151,8 +145,9 @@ function PersonForm({
       name: value("name"),
       role: value("role"),
       monthlyTarget: Number(value("monthlyTarget")),
-      baseRate: Number(value("baseRate")),
-      targetBonus: Number(value("targetBonus")),
+      // Not shown, but kept so that saving does not erase them.
+      baseRate: person?.baseRate ?? 0,
+      targetBonus: person?.targetBonus ?? 0,
       theme,
     });
     setSaving(false);
@@ -192,7 +187,7 @@ function PersonForm({
             className={FORM_FIELD}
           />
         </div>
-        <div>
+        <div className="sm:col-span-2">
           <label htmlFor="sp-target" className={FORM_LABEL}>
             เป้ายอดขายต่อเดือน (บาท) <span className="text-terracotta">*</span>
           </label>
@@ -206,38 +201,6 @@ function PersonForm({
             defaultValue={person?.monthlyTarget}
             placeholder="เช่น 250000"
             className={`${FORM_FIELD} font-semibold`}
-          />
-        </div>
-        <div>
-          <label htmlFor="sp-rate" className={FORM_LABEL}>
-            เรทคอมฯ พื้นฐาน (%) <span className="text-terracotta">*</span>
-          </label>
-          <input
-            id="sp-rate"
-            name="baseRate"
-            type="number"
-            min="0"
-            max={MAX_RATE}
-            step="any"
-            required
-            defaultValue={person?.baseRate}
-            placeholder="เช่น 4"
-            className={`${FORM_FIELD} font-semibold text-goldDark`}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="sp-bonus" className={FORM_LABEL}>
-            โบนัสเมื่อถึงเป้า 100% (บาท)
-          </label>
-          <input
-            id="sp-bonus"
-            name="targetBonus"
-            type="number"
-            min="0"
-            step="any"
-            defaultValue={person?.targetBonus}
-            placeholder="เช่น 3000"
-            className={`${FORM_FIELD} font-semibold text-sage`}
           />
         </div>
       </div>
@@ -265,9 +228,6 @@ function PersonForm({
           })}
         </div>
       </div>
-      <p className="text-[11px] text-taupe bg-ivory/80 border border-sand/70 rounded-xl p-2.5 leading-relaxed">
-        เรทใหม่มีผลกับดีลที่บันทึกครั้งถัดไป ดีลเดิมใช้เรทที่บันทึกไว้แล้ว
-      </p>
       <div className="pt-3 border-t border-cream flex items-center justify-between gap-2">
         {person && (
           <button

@@ -19,9 +19,9 @@ export function SellerChips({ salespeople, hidden, onHiddenChange }: SellerChips
   return (
     <FilterChips
       allLabel={`เซลล์ทุกคน (${salespeople.length})`}
-      options={salespeople.map(({ id, name, baseRate, theme }) => ({
+      options={salespeople.map(({ id, name, theme }) => ({
         key: id,
-        label: `${name} (${baseRate}%)`,
+        label: name,
         dot: PACKAGE_THEMES[theme].dot,
         activeClass: PACKAGE_THEMES[theme].badge,
       }))}

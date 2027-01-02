@@ -4,7 +4,6 @@ import { formatBaht } from "@/lib/bookings";
 import {
   dealsInMonth,
   formatBahtShort,
-  getCommission,
   getPersonResult,
   getSalesLabel,
   getTotals,
@@ -23,11 +22,10 @@ import {
 } from "@/components/print/parts";
 
 export function SalesSheet({ data, month }: { data: SalesData; month: number }) {
-  const { salespeople, commBasis, cutoffDay } = data;
+  const { salespeople } = data;
   const deals = dealsInMonth(data.deals, month).sort(byDate);
-  const totals = getTotals(deals, commBasis);
-  const resultOf = (person: Salesperson) => getPersonResult(person, deals, commBasis, month);
-  const bonus = salespeople.reduce((total, person) => total + resultOf(person).bonus, 0);
+  const totals = getTotals(deals);
+  const resultOf = (person: Salesperson) => getPersonResult(person, deals, month);
 
   const dealColumns: Column<Deal>[] = [
     { head: "วันที่ / รหัส", width: "11%", cell: (d) => `${printDate(d.date)}\n${d.code}` },
@@ -51,12 +49,6 @@ export function SalesSheet({ data, month }: { data: SalesData; month: number }) 
     },
     { head: "ยอดขาย", width: "9%", cell: (d) => formatBaht(d.dealValue) },
     { head: "รับจริง", width: "9%", cell: (d) => formatBaht(d.paidAmount) },
-    {
-      head: "คอมฯ",
-      width: "10%",
-      cell: (d) => `${formatBaht(getCommission(d, commBasis))} (${d.rate}%)`,
-    },
-    { head: "สถานะจ่าย", width: "9%", cell: (d) => d.payoutStatus },
     { head: "หมายเหตุ", cell: (d) => d.note },
   ];
 
@@ -71,29 +63,24 @@ export function SalesSheet({ data, month }: { data: SalesData; month: number }) 
         </>
       ),
     },
-    { head: "เรทพื้นฐาน", width: "12%", cell: (person) => `${person.baseRate}%` },
     { head: "เป้า/เดือน", width: "16%", cell: (person) => formatBaht(person.monthlyTarget) },
     {
       head: "ยอดขาย",
       width: "18%",
       cell: (person) => `${formatBaht(resultOf(person).sales)} (${resultOf(person).percent}%)`,
     },
-    { head: "โบนัส", width: "12%", cell: (person) => formatBaht(resultOf(person).bonus) },
-    {
-      head: "คอมฯ + โบนัส",
-      cell: (person) => <b className="font-semibold">{formatBaht(resultOf(person).payout)}</b>,
-    },
+    { head: "รับจริง", cell: (person) => formatBaht(resultOf(person).collected) },
   ];
 
   return (
     <Sheet
       title={`ยอดขาย ${monthTitle(month)}`}
-      subtitle={`คอมฯ ${commBasis === "collected" ? "คิดจากยอดรับเงินจริง" : "คิดจากยอดขายเต็ม"} · ตัดรอบวันที่ ${cutoffDay}`}
+      subtitle="ยอดขายรายวัน สรุปรายเซลล์ และรายการขาย"
       stats={[
         { label: "ดีล", value: deals.length },
         { label: "ยอดขาย", value: formatBaht(totals.sales) },
         { label: "รับเงินจริง", value: formatBaht(totals.collected) },
-        { label: "คอมฯ + โบนัส", value: formatBaht(totals.commission + bonus) },
+        { label: "ค้างรับชำระ", value: formatBaht(Math.max(0, totals.sales - totals.collected)) },
       ]}
     >
       <PrintMonth

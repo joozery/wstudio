@@ -7,7 +7,10 @@ import {
   type BookingData,
 } from "@/data/bookings";
 import { YEAR } from "@/data/calendar";
+import type { Deal } from "@/data/sales";
 import { formatBaht, getShoots, nextBookingCode } from "@/lib/bookings";
+import { findDealPackage } from "@/lib/sales";
+import { CouplePicker } from "@/components/sales/couple-picker";
 import { FORM_FIELD, FORM_LABEL, SECTION_TITLE } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -39,7 +42,7 @@ export function BookingDialog({ draft, onClose, ...form }: BookingDialogProps) {
       studio
       open={draft !== null}
       onClose={onClose}
-      title={draft?.id ? `แก้ไขการจองแพ็กเกจ (${draft.bookingCode})` : "รับจองแพ็กเกจลูกค้าใหม่"}
+      title={draft?.id ? `แก้ไขการจองแพ็กเกจ (${draft.bookingCode})` : "จองคิวลูกค้า"}
       description="บันทึกครั้งเดียว ระบบลงปฏิทินให้อัตโนมัติครบทั้งฟิตติ้ง วันถ่าย วันส่งงาน และวันแต่งจริง"
       size="2xl"
       initialFocus={coupleRef}
@@ -60,6 +63,10 @@ function BookingForm({
   draft: BookingDraft;
   coupleRef: RefObject<HTMLInputElement | null>;
 }) {
+  const [coupleName, setCoupleName] = useState(draft.coupleName);
+  const [salesAE, setSalesAE] = useState(draft.salesAE);
+  const [phone, setPhone] = useState(draft.phone);
+  const [lineId, setLineId] = useState(draft.lineId);
   const [packageType, setPackageType] = useState(draft.packageType);
   const [price, setPrice] = useState(String(draft.packagePrice));
   const [deposit, setDeposit] = useState(String(draft.depositPaid));
@@ -81,19 +88,32 @@ function BookingForm({
     if (chosen) setPrice(String(chosen.defaultPrice));
   }
 
+  function fillFromDeal(deal: Deal, seller?: string) {
+    setCoupleName(deal.couple);
+    if (seller) setSalesAE(seller);
+    if (deal.phone) setPhone(deal.phone);
+    if (deal.lineId) setLineId(deal.lineId);
+    // A saved booking has its own payments by now, which the deal must not overwrite.
+    if (draft.id) return;
+    const sold = findDealPackage(packages, deal);
+    if (sold) setPackageType(sold.id);
+    setPrice(String(deal.dealValue));
+    setDeposit(String(deal.paidAmount));
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "").trim();
-    if (saving || !value("coupleName")) return;
+    if (saving || !coupleName.trim()) return;
     setSaving(true);
     await onSave({
       id: draft.id,
-      coupleName: value("coupleName"),
+      coupleName: coupleName.trim(),
       bookingCode: value("bookingCode") || nextBookingCode(bookings),
-      phone: value("phone"),
-      lineId: value("lineId"),
-      salesAE: value("salesAE"),
+      phone: phone.trim(),
+      lineId: lineId.trim(),
+      salesAE: salesAE.trim(),
       packageType,
       status: value("status") as Booking["status"],
       packagePrice: Number(price),
@@ -116,16 +136,21 @@ function BookingForm({
         <h4 className={SECTION_TITLE}>1. ข้อมูลคู่บ่าวสาว &amp; ฝ่ายขายผู้ดูแล</h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <label htmlFor="bk-couple" className={FORM_LABEL}>
-              ชื่อคู่บ่าวสาว <span className="text-terracotta">*</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="bk-couple" className={FORM_LABEL}>
+                ชื่อคู่บ่าวสาว <span className="text-terracotta">*</span>
+              </label>
+              <CouplePicker
+                onPick={fillFromDeal}
+              />
+            </div>
             <input
               ref={coupleRef}
               id="bk-couple"
-              name="coupleName"
               type="text"
               required
-              defaultValue={draft.coupleName}
+              value={coupleName}
+              onChange={(e) => setCoupleName(e.target.value)}
               placeholder="เช่น คุณณิชา - คุณภีม"
               className={FORM_FIELD}
             />
@@ -149,9 +174,9 @@ function BookingForm({
             </label>
             <input
               id="bk-phone"
-              name="phone"
               type="text"
-              defaultValue={draft.phone}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
               placeholder="08x-xxx-xxxx"
               className={FORM_FIELD}
             />
@@ -162,9 +187,9 @@ function BookingForm({
             </label>
             <input
               id="bk-line"
-              name="lineId"
               type="text"
-              defaultValue={draft.lineId}
+              value={lineId}
+              onChange={(e) => setLineId(e.target.value)}
               placeholder="@line_id หรือ FB"
               className={FORM_FIELD}
             />
@@ -175,9 +200,9 @@ function BookingForm({
             </label>
             <input
               id="bk-ae"
-              name="salesAE"
               type="text"
-              defaultValue={draft.salesAE}
+              value={salesAE}
+              onChange={(e) => setSalesAE(e.target.value)}
               placeholder="เช่น คุณแนน, น้องมายด์"
               className={FORM_FIELD}
             />

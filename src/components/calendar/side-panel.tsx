@@ -131,20 +131,21 @@ function AgendaCard({ event, onEdit }: { event: CalendarEvent; onEdit: () => voi
   );
 }
 
-export function MonthStats({ events }: { events: CalendarEvent[] }) {
+/** Counts the month's events and team jobs. */
+export function MonthStats({ items }: { items: Pick<CalendarEvent, "category">[] }) {
   return (
     <div className="bg-white rounded-2xl border border-sand p-4 sm:p-5 shadow-sm">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-espresso">สรุปภาระงานเดือนนี้</h3>
         <span className="text-xs px-2 py-0.5 rounded-full bg-cream text-goldDark font-medium">
-          {`${events.length} รายการ`}
+          {`${items.length} รายการ`}
         </span>
       </div>
       <div className="space-y-2">
         {CATEGORY_KEYS.map((key) => {
           const cat = CATEGORIES[key];
-          const count = events.filter((e) => e.category === key).length;
-          const pct = events.length ? Math.round((count / events.length) * 100) : 0;
+          const count = items.filter((item) => item.category === key).length;
+          const pct = items.length ? Math.round((count / items.length) * 100) : 0;
           return (
             <div key={key} className="space-y-1">
               <div className="flex items-center justify-between text-xs">

@@ -4,7 +4,6 @@ import type { SalesData } from "@/data/sales";
 import { formatBaht, MONTHS_SHORT_TH } from "@/lib/bookings";
 import {
   formatBahtShort,
-  getCutoffDay,
   getPersonResult,
   getYear,
   toPercent,
@@ -24,13 +23,11 @@ const LEGEND = [
 
 const MONTH_HEADINGS = [
   { label: "เดือน (พ.ศ. 2570)", align: "" },
-  { label: "วันตัดรอบ", align: "" },
   { label: "จำนวนดีล", align: "text-center" },
   { label: "เป้ารวมทีม", align: "text-right" },
   { label: "ยอดขายสุทธิ", align: "text-right" },
   { label: "รับเงินจริง", align: "text-right" },
   { label: "% ถึงเป้า", align: "text-center" },
-  { label: "ค่าคอมฯ + โบนัส", align: "text-right" },
 ];
 
 const PERSON_HEADINGS = [
@@ -40,7 +37,6 @@ const PERSON_HEADINGS = [
   { label: "ยอดขายสะสม", align: "text-right" },
   { label: "รับเงินจริง", align: "text-right" },
   { label: "เดือนที่ถึงเป้า", align: "text-center" },
-  { label: "คอมฯ + โบนัส", align: "text-right" },
 ];
 
 interface YearViewProps extends SellerFilter {
@@ -50,7 +46,7 @@ interface YearViewProps extends SellerFilter {
 }
 
 export function YearView({
-  data: { salespeople, deals, commBasis, cutoffDay },
+  data: { salespeople, deals },
   hidden,
   onHiddenChange,
   onOpenMonth,
@@ -58,9 +54,9 @@ export function YearView({
 }: YearViewProps) {
   const team = salespeople.filter((person) => !hidden.has(person.id));
   const visible = deals.filter((deal) => !hidden.has(deal.spId));
-  const { months, total } = getYear(team, visible, commBasis);
+  const { months, total } = getYear(team, visible);
   const people = team
-    .map((person) => getPersonResult(person, visible, commBasis))
+    .map((person) => getPersonResult(person, visible))
     .sort((a, b) => b.sales - a.sales);
   const formerDeals = visible.filter(
     (deal) => !salespeople.some((person) => person.id === deal.spId),
@@ -76,7 +72,11 @@ export function YearView({
       color: "text-champagne",
     },
     { label: "ยอดรับเงินจริง", value: formatBahtShort(total.collected), color: "text-white" },
-    { label: "คอมฯ + โบนัส", value: formatBahtShort(total.payout), color: "text-white" },
+    {
+      label: "ค้างรับชำระ",
+      value: formatBahtShort(Math.max(0, total.sales - total.collected)),
+      color: "text-white",
+    },
     {
       label: "เทียบเป้าทั้งปี",
       value: `${toPercent(total.sales, total.target)}%`,
@@ -90,9 +90,7 @@ export function YearView({
         <div>
           <h2 className="text-xl @sm:text-2xl font-semibold">{`ภาพรวมยอดขายทั้งปี ${YEAR}`}</h2>
           <p className="text-xs @sm:text-sm text-sand mt-1">
-            {`เทียบเป้ารายเดือนและรายเซลล์ พ.ศ. 2570 · ${
-              commBasis === "collected" ? "คอมฯ คิดจากยอดรับเงินจริง" : "คอมฯ คิดจากยอดขายเต็ม"
-            }`}
+            เทียบเป้ารายเดือนและรายเซลล์ พ.ศ. 2570
           </p>
         </div>
         <dl className="grid grid-cols-2 @sm:grid-cols-4 gap-2.5 @lg:shrink-0">
@@ -184,9 +182,6 @@ export function YearView({
                         {`${MONTHS_META[month].th} 2570`}
                       </button>
                     </td>
-                    <td className={`${CELL} text-taupe`}>
-                      {`${getCutoffDay(cutoffDay, month)} ${MONTHS_SHORT_TH[month]} 70`}
-                    </td>
                     <td className={`${CELL} text-center`}>{result.dealCount}</td>
                     <td className={`${CELL} text-right text-taupe`}>{formatBaht(result.target)}</td>
                     <td className={`${CELL} text-right font-semibold`}>
@@ -204,16 +199,13 @@ export function YearView({
                         {`${percent}%`}
                       </span>
                     </td>
-                    <td className={`${CELL} text-right font-bold text-goldDark`}>
-                      {formatBaht(result.payout)}
-                    </td>
                   </tr>
                 );
               })}
             </tbody>
             <tfoot>
               <tr className="bg-cream/65 font-bold border-t-2 border-sand text-xs @sm:text-sm">
-                <td colSpan={2} className="py-3 px-4">{`รวมทั้งปี ${YEAR}`}</td>
+                <td className="py-3 px-4">{`รวมทั้งปี ${YEAR}`}</td>
                 <td className="py-3 px-4 text-center">{total.dealCount}</td>
                 <td className="py-3 px-4 text-right">{formatBaht(total.target)}</td>
                 <td className="py-3 px-4 text-right">{formatBaht(total.sales)}</td>
@@ -221,7 +213,6 @@ export function YearView({
                 <td className="py-3 px-4 text-center">
                   {`${toPercent(total.sales, total.target)}%`}
                 </td>
-                <td className="py-3 px-4 text-right text-goldDark">{formatBaht(total.payout)}</td>
               </tr>
             </tfoot>
           </table>
@@ -253,7 +244,7 @@ export function YearView({
                       <div>
                         <div className="font-semibold">{person.name}</div>
                         <div className="text-[11px] text-taupe">
-                          {[person.role, `เรท ${person.baseRate}%`].filter(Boolean).join(" · ")}
+                          {person.role}
                         </div>
                       </div>
                     </div>
@@ -265,9 +256,6 @@ export function YearView({
                   </td>
                   <td className={`${CELL} text-right text-sage`}>{formatBaht(result.collected)}</td>
                   <td className={`${CELL} text-center`}>{`${result.monthsHit} / 12`}</td>
-                  <td className={`${CELL} text-right font-bold text-goldDark`}>
-                    {formatBaht(result.payout)}
-                  </td>
                 </tr>
               ))}
             </tbody>

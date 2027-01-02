@@ -10,11 +10,11 @@ import {
 } from "@/data/team";
 import { departmentLookup, getJobTypes } from "@/lib/team";
 import type { Draft } from "@/lib/team-store";
+import { CouplePicker } from "@/components/sales/couple-picker";
 import { FORM_FIELD, FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { CouplePicker } from "./couple-picker";
 import { LABEL_ACTION } from "./label-dialog";
 
 const SELECT = "w-full h-[45px] px-3.5 text-sm";
@@ -104,7 +104,7 @@ function JobForm({
             <label htmlFor="job-title" className={FORM_LABEL}>
               ชื่องาน / คู่บ่าวสาว <span className="text-terracotta">*</span>
             </label>
-            <CouplePicker onPick={setTitle} />
+            <CouplePicker onPick={(deal) => setTitle(deal.couple)} />
           </div>
           <input
             ref={titleRef}

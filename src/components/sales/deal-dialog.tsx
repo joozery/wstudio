@@ -1,24 +1,22 @@
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "radix-ui";
 import { YEAR } from "@/data/calendar";
-import {
-  MAX_RATE,
-  PAYOUT_STATUSES,
-  SALES_CHANNELS,
-  type Deal,
-  type SalesData,
-} from "@/data/sales";
+import type { BookingPackage } from "@/data/bookings";
+import { SALES_CHANNELS, type Deal, type SalesData } from "@/data/sales";
 import { formatBaht } from "@/lib/bookings";
-import { commissionBase, getCommission, nextDealCode } from "@/lib/sales";
+import { findDealPackage, nextDealCode } from "@/lib/sales";
 import type { Draft } from "@/lib/sales-store";
 import { FORM_FIELD, FORM_LABEL, SECTION_TITLE } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 
-const SELECT = "w-full h-[38px] px-3.5 text-sm";
+/** Chosen when what was sold is not one of the packages. */
+const OTHER = "other";
+const SELECT = "w-full h-[41px] px-3.5 text-sm";
 
 interface DealFormProps {
   data: SalesData;
+  packages: BookingPackage[];
   /** Resolves once saved, or once the failure has been reported. */
   onSave: (deal: Draft<Deal>) => Promise<void>;
   onDelete: (id: string, couple: string) => void;
@@ -37,8 +35,8 @@ export function DealDialog({ draft, onClose, ...form }: DealDialogProps) {
       studio
       open={draft !== null}
       onClose={onClose}
-      title={draft?.id ? `แก้ไขรายการขาย (${draft.code})` : "บันทึกยอดขาย & คำนวณค่าคอมมิชชัน"}
-      description="ระบบคำนวณค่าคอมมิชชันของเซลล์ให้อัตโนมัติตามฐานที่เลือกไว้"
+      title={draft?.id ? `แก้ไขรายการขาย (${draft.code})` : "บันทึกยอดขาย"}
+      description="บันทึกแล้วขึ้นปฏิทินยอดขาย และดึงข้อมูลไปใช้ตอนจองคิวได้เลย"
       size="2xl"
       initialFocus={coupleRef}
     >
@@ -50,30 +48,39 @@ export function DealDialog({ draft, onClose, ...form }: DealDialogProps) {
 function DealForm({
   draft,
   coupleRef,
-  data: { salespeople, deals, commBasis },
+  data: { salespeople, deals },
+  packages,
   onSave,
   onDelete,
 }: DealFormProps & { draft: Draft<Deal>; coupleRef: RefObject<HTMLInputElement | null> }) {
   const [spId, setSpId] = useState(draft.spId);
-  const [value, setValue] = useState(draft.id ? String(draft.dealValue) : "");
+  const [value, setValue] = useState(String(draft.dealValue));
   const [paid, setPaid] = useState(draft.id ? String(draft.paidAmount) : "");
-  const [rate, setRate] = useState(String(draft.rate));
+  const [packageType, setPackageType] = useState(findDealPackage(packages, draft)?.id ?? OTHER);
   const [saving, setSaving] = useState(false);
+  const chosenPackage = packages.find((item) => item.id === packageType);
+  const balance = Math.max(0, Number(value) - Number(paid));
+  const packageOptions = [
+    ...packages.map((item) => ({
+      value: item.id,
+      label: `${item.name} (${formatBaht(item.defaultPrice)})`,
+    })),
+    { value: OTHER, label: "อื่นๆ (พิมพ์เอง)" },
+  ];
 
-  const amounts = { dealValue: Number(value), paidAmount: Number(paid), rate: Number(rate) };
-
+  const seller = salespeople.find((person) => person.id === spId);
   const sellerOptions = salespeople.map((person) => ({
     value: person.id,
-    label: `${person.name} (คอมฯ ${person.baseRate}%)`,
+    label: person.name,
   }));
-  if (!salespeople.some((person) => person.id === spId)) {
+  if (!seller) {
     sellerOptions.push({ value: spId, label: "เซลล์เดิม (ถูกลบแล้ว)" });
   }
 
-  function changeSeller(id: string) {
-    setSpId(id);
-    const person = salespeople.find((other) => other.id === id);
-    if (person) setRate(String(person.baseRate));
+  function changePackage(id: string) {
+    setPackageType(id);
+    const chosen = packages.find((item) => item.id === id);
+    if (chosen) setValue(String(chosen.defaultPrice));
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -88,123 +95,140 @@ function DealForm({
       date: text("date"),
       spId,
       couple: text("couple"),
-      pkg: text("pkg"),
+      phone: text("phone"),
+      lineId: text("lineId"),
+      pkg: chosenPackage?.name ?? text("pkg"),
+      packageType: chosenPackage?.id ?? "",
       channel: text("channel") as Deal["channel"],
-      payoutStatus: text("payoutStatus") as Deal["payoutStatus"],
       note: text("note"),
-      ...amounts,
+      dealValue: Number(value),
+      paidAmount: Number(paid),
+      // Not shown, but kept with the deal as the earlier sales calendar did.
+      rate: spId === draft.spId ? draft.rate : (seller?.baseRate ?? draft.rate),
+      payoutStatus: draft.payoutStatus,
     });
     setSaving(false);
   }
 
   return (
-    <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <label htmlFor="deal-date" className={FORM_LABEL}>
-            วันที่ปิดการขาย <span className="text-terracotta">*</span>
-          </label>
-          <input
-            id="deal-date"
-            name="date"
-            type="date"
-            min={`${YEAR}-01-01`}
-            max={`${YEAR}-12-31`}
-            required
-            defaultValue={draft.date}
-            className={FORM_FIELD}
-          />
-        </div>
-        <div>
-          <label htmlFor="deal-seller" className={FORM_LABEL}>
-            เซลล์ผู้ปิดการขาย
-          </label>
-          <Select
-            id="deal-seller"
-            value={spId}
-            onValueChange={changeSeller}
-            options={sellerOptions}
-            className={SELECT}
-          />
-        </div>
-        <div>
-          <label htmlFor="deal-code" className={FORM_LABEL}>
-            รหัสดีล / ใบจอง
-          </label>
-          <input
-            id="deal-code"
-            name="code"
-            type="text"
-            defaultValue={draft.code}
-            placeholder="SL27-001"
-            className={FORM_FIELD}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="deal-couple" className={FORM_LABEL}>
-            ชื่อคู่บ่าวสาว / ลูกค้า <span className="text-terracotta">*</span>
-          </label>
-          <input
-            ref={coupleRef}
-            id="deal-couple"
-            name="couple"
-            type="text"
-            required
-            defaultValue={draft.couple}
-            placeholder="เช่น คุณณิชา - คุณภีม"
-            className={FORM_FIELD}
-          />
-        </div>
-        <div>
-          <label htmlFor="deal-channel" className={FORM_LABEL}>
-            ช่องทางลูกค้า
-          </label>
-          <Select
-            id="deal-channel"
-            name="channel"
-            defaultValue={draft.channel}
-            options={[...SALES_CHANNELS]}
-            className={SELECT}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="deal-package" className={FORM_LABEL}>
-            แพ็กเกจ / รายการที่ขายได้
-          </label>
-          <input
-            id="deal-package"
-            name="pkg"
-            type="text"
-            defaultValue={draft.pkg}
-            placeholder="เช่น All-Inclusive Royal"
-            className={FORM_FIELD}
-          />
-        </div>
-        <div>
-          <label htmlFor="deal-payout" className={FORM_LABEL}>
-            สถานะจ่ายค่าคอมฯ
-          </label>
-          <Select
-            id="deal-payout"
-            name="payoutStatus"
-            defaultValue={draft.payoutStatus}
-            options={[...PAYOUT_STATUSES]}
-            className={SELECT}
-          />
+    <form onSubmit={handleSubmit} className="px-5 pb-5 pt-6 space-y-4 overflow-y-auto flex-1">
+      <div className="space-y-3">
+        <h4 className={SECTION_TITLE}>1. ข้อมูลคู่บ่าวสาว &amp; ฝ่ายขายผู้ดูแล</h4>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-2">
+            <label htmlFor="deal-couple" className={FORM_LABEL}>
+              ชื่อคู่บ่าวสาว <span className="text-terracotta">*</span>
+            </label>
+            <input
+              ref={coupleRef}
+              id="deal-couple"
+              name="couple"
+              type="text"
+              required
+              defaultValue={draft.couple}
+              placeholder="เช่น คุณณิชา - คุณภีม"
+              className={FORM_FIELD}
+            />
+          </div>
+          <div>
+            <label htmlFor="deal-code" className={FORM_LABEL}>
+              รหัสดีล
+            </label>
+            <input
+              id="deal-code"
+              name="code"
+              type="text"
+              defaultValue={draft.code}
+              placeholder="SL27-001"
+              className={`${FORM_FIELD} bg-ivory/60 focus:bg-white font-medium`}
+            />
+          </div>
+          <div>
+            <label htmlFor="deal-phone" className={FORM_LABEL}>
+              เบอร์โทรศัพท์
+            </label>
+            <input
+              id="deal-phone"
+              name="phone"
+              type="text"
+              defaultValue={draft.phone}
+              placeholder="08x-xxx-xxxx"
+              className={FORM_FIELD}
+            />
+          </div>
+          <div>
+            <label htmlFor="deal-line" className={FORM_LABEL}>
+              LINE ID / ช่องทางติดต่อ
+            </label>
+            <input
+              id="deal-line"
+              name="lineId"
+              type="text"
+              defaultValue={draft.lineId}
+              placeholder="@line_id หรือ FB"
+              className={FORM_FIELD}
+            />
+          </div>
+          <div>
+            <label htmlFor="deal-seller" className={FORM_LABEL}>
+              เซลล์ / AE ผู้ดูแล
+            </label>
+            <Select
+              id="deal-seller"
+              value={spId}
+              onValueChange={setSpId}
+              options={sellerOptions}
+              className={SELECT}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="p-4 rounded-2xl bg-ivory border border-sand space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className={SECTION_TITLE}>มูลค่าการขาย &amp; ค่าคอมมิชชัน</h4>
-          <span className="text-[11px] text-taupe">
-            {commBasis === "collected" ? "คำนวณจากยอดรับเงินจริง" : "คำนวณจากยอดขายสุทธิ"}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+      <div className="space-y-3 pt-3 border-t border-cream">
+        <h4 className={SECTION_TITLE}>2. แพ็กเกจ &amp; การชำระเงิน</h4>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-2">
+            <label htmlFor="deal-package" className={FORM_LABEL}>
+              แพ็กเกจที่เลือก <span className="text-terracotta">*</span>
+            </label>
+            <Select
+              id="deal-package"
+              value={packageType}
+              onValueChange={changePackage}
+              options={packageOptions}
+              className={SELECT}
+            />
+          </div>
+          <div>
+            <label htmlFor="deal-channel" className={FORM_LABEL}>
+              ช่องทางลูกค้า
+            </label>
+            <Select
+              id="deal-channel"
+              name="channel"
+              defaultValue={draft.channel}
+              options={[...SALES_CHANNELS]}
+              className={SELECT}
+            />
+          </div>
+          {!chosenPackage && (
+            <div className="sm:col-span-3">
+              <label htmlFor="deal-other" className={FORM_LABEL}>
+                รายการที่ขาย
+              </label>
+              <input
+                id="deal-other"
+                name="pkg"
+                type="text"
+                defaultValue={findDealPackage(packages, draft) ? "" : draft.pkg}
+                placeholder="เช่น เช่าชุดเจ้าสาว"
+                className={FORM_FIELD}
+              />
+            </div>
+          )}
           <div>
             <label htmlFor="deal-value" className={FORM_LABEL}>
-              ยอดขายสุทธิ (บาท) <span className="text-terracotta">*</span>
+              ราคาแพ็กเกจสุทธิ (บาท) <span className="text-terracotta">*</span>
             </label>
             <input
               id="deal-value"
@@ -214,13 +238,12 @@ function DealForm({
               required
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="เช่น 45000"
               className={`${FORM_FIELD} font-semibold`}
             />
           </div>
           <div>
             <label htmlFor="deal-paid" className={FORM_LABEL}>
-              รับเงินจริง / มัดจำ (บาท)
+              ยอดชำระ / มัดจำแล้ว (บาท)
             </label>
             <input
               id="deal-paid"
@@ -229,7 +252,7 @@ function DealForm({
               step="any"
               value={paid}
               onChange={(e) => setPaid(e.target.value)}
-              placeholder="เช่น 20000"
+              placeholder="0"
               className={`${FORM_FIELD} font-semibold text-sage`}
             />
             <button
@@ -237,46 +260,53 @@ function DealForm({
               onClick={() => setPaid(value)}
               className="mt-1 text-[11px] font-medium text-goldDark hover:underline"
             >
-              ชำระเต็มเท่ายอดขาย
+              ชำระเต็มจำนวน
             </button>
           </div>
-          <div>
-            <label htmlFor="deal-rate" className={FORM_LABEL}>
-              เรทคอมฯ ดีลนี้ (%)
-            </label>
-            <input
-              id="deal-rate"
-              type="number"
-              min="0"
-              max={MAX_RATE}
-              step="any"
-              required
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              className={`${FORM_FIELD} font-semibold`}
-            />
-            <p className="mt-1 text-[11px] text-taupe">ดึงเรทของเซลล์มาให้ แก้เฉพาะดีลได้</p>
+          <div className="sm:pt-5">
+            <div className="px-3.5 py-2 rounded-xl bg-ivory border border-sand text-xs">
+              <span className="text-taupe">คงเหลือค้างชำระ:</span>
+              <div
+                className={`text-sm font-bold mt-0.5 ${balance === 0 ? "text-sage" : "text-amberTone"}`}
+              >
+                {formatBaht(balance)}
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-sand text-xs">
-          <span className="text-taupe">ค่าคอมมิชชันสำหรับดีลนี้</span>
-          <strong className="text-sm text-sage">
-            {`${formatBaht(getCommission(amounts, commBasis))} (${amounts.rate}% ของ ${formatBaht(commissionBase(amounts, commBasis))})`}
-          </strong>
         </div>
       </div>
 
-      <div>
-        <label htmlFor="deal-note" className={FORM_LABEL}>
-          หมายเหตุ (เช่น ส่วนลดพิเศษ, แชร์คอมฯ, ของแถม)
-        </label>
-        <textarea
-          id="deal-note"
-          name="note"
-          rows={2}
-          defaultValue={draft.note}
-          className={`${FORM_FIELD} resize-none`}
-        />
+      <div className="space-y-3 pt-3 border-t border-cream">
+        <h4 className={SECTION_TITLE}>3. วันที่ปิดการขาย &amp; หมายเหตุ</h4>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="deal-date" className={FORM_LABEL}>
+              วันที่ปิดการขาย <span className="text-terracotta">*</span>
+            </label>
+            <input
+              id="deal-date"
+              name="date"
+              type="date"
+              min={`${YEAR}-01-01`}
+              max={`${YEAR}-12-31`}
+              required
+              defaultValue={draft.date}
+              className={FORM_FIELD}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="deal-note" className={FORM_LABEL}>
+              หมายเหตุ (เช่น ส่วนลดพิเศษ, ของแถม)
+            </label>
+            <textarea
+              id="deal-note"
+              name="note"
+              rows={2}
+              defaultValue={draft.note}
+              className={`${FORM_FIELD} resize-none`}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="pt-3 border-t border-cream flex items-center justify-between gap-2">
