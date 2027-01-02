@@ -1,10 +1,12 @@
 import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { MONTHS_META } from "@/data/calendar";
 import type { Deal, Salesperson, SalesSettings } from "@/data/sales";
 import { formatBaht } from "@/lib/bookings";
 import { parseDate, toDateStr } from "@/lib/dates";
-import { nextDealCode } from "@/lib/sales";
+import { nextDealCode, nextPayoutStatus, type PersonResult } from "@/lib/sales";
 import * as store from "@/lib/sales-store";
-import { getTabs } from "@/components/bookings/tabs";
+import { getTabs, type SalesView } from "@/components/bookings/tabs";
 import { MONTH_PRINT_OPTIONS } from "@/components/print/parts";
 import { PrintDialog } from "@/components/print/print-dialog";
 import { StudioPage } from "@/components/studio/page";
@@ -12,15 +14,24 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dial
 import { Icon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import { useAttempt } from "@/components/ui/use-attempt";
+import { CommissionView } from "./commission-view";
 import { DealDialog } from "./deal-dialog";
 import { SalesSheet } from "./print-sheet";
+import { SlipSheet, YearSheet } from "./report-sheets";
 import { SalesCalendar } from "./sales-calendar";
+import { SalesNav } from "./sales-nav";
 import { SalesTeamDialog } from "./sales-team-dialog";
 import { SettingsDialog } from "./settings-dialog";
+import { YearView } from "./year-view";
 
-export function SalesApp() {
+const YEAR_OPTION = "year";
+/** Before a person's id in the print options that are commission statements. */
+const SLIP = "slip:";
+
+export function SalesApp({ view }: { view: SalesView }) {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const { salespeople, deals, commBasis, cutoffDay } = data;
+  const router = useRouter();
   const showToast = useToast();
   const attempt = useAttempt();
   const [selectedDate, setSelectedDate] = useState(toDateStr(0, 16));
@@ -28,10 +39,21 @@ export function SalesApp() {
   /** Person shown in the team dialog; "new" for an empty form. */
   const [personId, setPersonId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [yearly, setYearly] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  /** The person whose statement was asked for. */
+  const [slipId, setSlipId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { month } = parseDate(selectedDate);
+  const wholeYear = view === "sales-year" || (view === "commission" && yearly);
+  const periodLabel = wholeYear ? "ทั้งปี 2570" : `${MONTHS_META[month].th} 2570`;
+  const sellerFilter = { hidden, onHiddenChange: setHidden };
+
+  function changeMonth(next: number) {
+    if (next !== month) setSelectedDate(toDateStr(next, 1));
+  }
 
   function openNewDeal() {
     const [person] = salespeople;
@@ -99,6 +121,43 @@ export function SalesApp() {
     });
   }
 
+  const handleCycleStatus = (deal: Deal) =>
+    attempt(async () => {
+      const status = nextPayoutStatus(deal.payoutStatus);
+      await store.setPayoutStatus([deal.id], status);
+      showToast(`เปลี่ยนสถานะ ${deal.couple} เป็น "${status}" แล้ว`);
+    });
+
+  function handlePayAll({ person, deals: own }: PersonResult) {
+    const unpaid = own.filter((deal) => deal.payoutStatus !== "จ่ายแล้ว");
+    setConfirm({
+      title: `ยืนยันจ่ายคอมฯ ${person.name}`,
+      message: `ต้องการเปลี่ยนสถานะ ${unpaid.length} ดีลของ "${person.name}" ในเดือน${MONTHS_META[month].th} 2570 เป็น "จ่ายแล้ว" ใช่หรือไม่?`,
+      onConfirm: () =>
+        attempt(async () => {
+          await store.setPayoutStatus(
+            unpaid.map((deal) => deal.id),
+            "จ่ายแล้ว",
+          );
+          showToast(`บันทึกว่าจ่ายคอมฯ ของ ${person.name} ครบทุกดีลแล้ว`);
+        }),
+    });
+  }
+
+  function handleExportCsv() {
+    if (data.status !== "ready") return showToast("ยังโหลดข้อมูลไม่เสร็จ กรุณาลองใหม่");
+    store.exportCsv();
+    showToast("ส่งออกไฟล์ Excel (.CSV) สำเร็จแล้ว");
+  }
+
+  function renderSheet(option: string) {
+    if (option === YEAR_OPTION) return <YearSheet data={data} />;
+    if (!option.startsWith(SLIP)) return <SalesSheet data={data} month={Number(option)} />;
+    const person = salespeople.find(({ id }) => id === option.slice(SLIP.length));
+    if (!person) return null;
+    return <SlipSheet data={data} person={person} month={wholeYear ? undefined : month} />;
+  }
+
   const handleSettings = (change: Partial<SalesSettings>) =>
     attempt(async () => {
       await store.saveSettings({ commBasis, cutoffDay, ...change });
@@ -131,7 +190,7 @@ export function SalesApp() {
       <StudioPage
         title="จองแพ็กเกจ"
         badge="SALES & COMMISSION · 2027 (พ.ศ. 2570)"
-        description={`ปฏิทินยอดขายรายวัน เป้าหมายการขาย และค่าคอมมิชชันของเซลล์แต่ละคน (ตัดรอบทุกวันที่ ${cutoffDay})`}
+        description={`ยอดขายรายวัน เป้าหมายการขาย และค่าคอมมิชชันของเซลล์แต่ละคน (ตัดรอบทุกวันที่ ${cutoffDay})`}
         tabs={getTabs("sales")}
         addLabel="บันทึกยอดขาย"
         onAdd={openNewDeal}
@@ -147,22 +206,56 @@ export function SalesApp() {
         onOpenData={() => setSettingsOpen(true)}
         onPrint={() => setPrintOpen(true)}
         footer={{
-          formats: "Export/Import .JSON",
+          formats: "Export .CSV & .JSON",
           label: "Sales & Commission Calendar 2027 (พ.ศ. 2570)",
         }}
         status={data.status}
         onRetry={store.retry}
       >
-        <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 @sm:px-6 py-5">
-          <SalesCalendar
-            data={data}
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
-            onBasisChange={(basis) => handleSettings({ commBasis: basis })}
-            onAddDeal={openNewDeal}
-            onEditDeal={setDealDraft}
-            onOpenPerson={setPersonId}
-          />
+        <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 @sm:px-6 py-5 space-y-4">
+          <SalesNav view={view} />
+          {view === "sales" && (
+            <SalesCalendar
+              data={data}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              onBasisChange={(basis) => handleSettings({ commBasis: basis })}
+              onAddDeal={openNewDeal}
+              onEditDeal={setDealDraft}
+              onOpenPerson={setPersonId}
+              {...sellerFilter}
+            />
+          )}
+          {view === "commission" && (
+            <CommissionView
+              data={data}
+              month={month}
+              onMonthChange={changeMonth}
+              yearly={yearly}
+              onYearlyChange={setYearly}
+              onOpenPerson={setPersonId}
+              onOpenSlip={(id) => {
+                setSlipId(id);
+                setPrintOpen(true);
+              }}
+              onPayAll={handlePayAll}
+              onEditDeal={setDealDraft}
+              onCycleStatus={handleCycleStatus}
+              onExportCsv={handleExportCsv}
+              {...sellerFilter}
+            />
+          )}
+          {view === "sales-year" && (
+            <YearView
+              data={data}
+              onOpenMonth={(next) => {
+                changeMonth(next);
+                router.push("/bookings?view=sales");
+              }}
+              onExportCsv={handleExportCsv}
+              {...sellerFilter}
+            />
+          )}
         </main>
       </StudioPage>
 
@@ -191,18 +284,32 @@ export function SalesApp() {
           setSettingsOpen(false);
           showToast("ดาวน์โหลดไฟล์สำรอง (.JSON) สำเร็จ");
         }}
+        onExportCsv={() => {
+          setSettingsOpen(false);
+          handleExportCsv();
+        }}
         onImport={handleImport}
         onClear={handleClear}
       />
       <PrintDialog
         studio
         open={printOpen}
-        onClose={() => setPrintOpen(false)}
+        onClose={() => {
+          setPrintOpen(false);
+          setSlipId(null);
+        }}
         ready={data.status === "ready"}
-        options={MONTH_PRINT_OPTIONS}
-        current={String(month)}
+        options={[
+          ...MONTH_PRINT_OPTIONS,
+          { value: YEAR_OPTION, label: "ภาพรวมทั้งปี 2570" },
+          ...salespeople.map(({ id, name }) => ({
+            value: SLIP + id,
+            label: `ใบสรุปคอมฯ ${name} · ${periodLabel}`,
+          })),
+        ]}
+        current={slipId ? SLIP + slipId : wholeYear ? YEAR_OPTION : String(month)}
       >
-        {(option) => <SalesSheet data={data} month={Number(option)} />}
+        {renderSheet}
       </PrintDialog>
       <ConfirmDialog
         request={confirm}

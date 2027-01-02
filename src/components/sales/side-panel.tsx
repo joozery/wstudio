@@ -9,7 +9,7 @@ import {
   getSalesLabel,
   getTotals,
   PAYOUT_BADGES,
-  type getPersonMonth,
+  type PersonResult,
 } from "@/lib/sales";
 
 interface DayDealsProps {
@@ -162,7 +162,7 @@ function DealCard({ deal, seller, commission, onEdit }: DealCardProps) {
 }
 
 interface LeaderboardProps {
-  results: ReturnType<typeof getPersonMonth>[];
+  results: PersonResult[];
   onOpenPerson: (id: string) => void;
 }
 
@@ -174,7 +174,7 @@ export function Leaderboard({ results, onOpenPerson }: LeaderboardProps) {
       <div className="space-y-2 mt-3">
         {results
           .toSorted((a, b) => b.sales - a.sales)
-          .map(({ person, sales, percent, hitTarget, payout }, index) => (
+          .map(({ person, sales, percent, monthsHit, payout }, index) => (
             <button
               key={person.id}
               type="button"
@@ -188,7 +188,7 @@ export function Leaderboard({ results, onOpenPerson }: LeaderboardProps) {
                     {index + 1}
                   </span>
                   <span className="font-semibold text-espresso truncate">{person.name}</span>
-                  {hitTarget && (
+                  {monthsHit > 0 && (
                     <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sageSoft text-sage font-semibold shrink-0">
                       ทะลุเป้า!
                     </span>
@@ -198,7 +198,7 @@ export function Leaderboard({ results, onOpenPerson }: LeaderboardProps) {
               </span>
               <span className="block w-full h-1.5 bg-cream rounded-full overflow-hidden my-1.5">
                 <span
-                  className={`block h-full rounded-full ${hitTarget ? "bg-sage" : PACKAGE_THEMES[person.theme].dot}`}
+                  className={`block h-full rounded-full ${monthsHit > 0 ? "bg-sage" : PACKAGE_THEMES[person.theme].dot}`}
                   style={{ width: `${Math.min(100, percent)}%` }}
                 />
               </span>

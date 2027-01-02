@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PACKAGE_THEMES, SEASON_LABELS } from "@/data/bookings";
+import { SEASON_LABELS } from "@/data/bookings";
 import { MONTHS_META, YEAR } from "@/data/calendar";
 import type { CommissionBasis, Deal, SalesData } from "@/data/sales";
 import { formatBaht } from "@/lib/bookings";
@@ -8,13 +8,12 @@ import {
   dealsInMonth,
   formatBahtShort,
   getCutoffDay,
-  getPersonMonth,
+  getPersonResult,
   getSalesLabel,
   getTotals,
 } from "@/lib/sales";
 import { MonthGrid } from "@/components/studio/month-grid";
 import {
-  FilterChips,
   Legend,
   MonthButtons,
   MonthSelect,
@@ -22,8 +21,8 @@ import {
   SeasonBadge,
   ToolbarCard,
 } from "@/components/studio/toolbar";
-import { useToast } from "@/components/ui/toast";
 import { SalesKpis } from "./sales-kpis";
+import { SellerChips, type SellerFilter } from "./seller-chips";
 import { DayDeals, Leaderboard } from "./side-panel";
 
 const LEGEND = [
@@ -37,7 +36,7 @@ const BASES: { value: CommissionBasis; label: string }[] = [
   { value: "contract", label: "คิดจากยอดขายเต็ม" },
 ];
 
-interface SalesCalendarProps {
+interface SalesCalendarProps extends SellerFilter {
   data: SalesData;
   selectedDate: string;
   onSelectDate: (date: string) => void;
@@ -51,15 +50,14 @@ export function SalesCalendar({
   data: { salespeople, deals, commBasis, cutoffDay },
   selectedDate,
   onSelectDate,
+  hidden,
+  onHiddenChange,
   onBasisChange,
   onAddDeal,
   onEditDeal,
   onOpenPerson,
 }: SalesCalendarProps) {
-  const showToast = useToast();
   const [search, setSearch] = useState("");
-  // The hidden ones, so that someone added later shows up by themselves.
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
 
   const { month } = parseDate(selectedDate);
   const meta = MONTHS_META[month];
@@ -69,7 +67,7 @@ export function SalesCalendar({
 
   const team = salespeople.filter((person) => !hidden.has(person.id));
   const monthDeals = dealsInMonth(deals, month).filter((deal) => !hidden.has(deal.spId));
-  const results = team.map((person) => getPersonMonth(person, monthDeals, commBasis));
+  const results = team.map((person) => getPersonResult(person, monthDeals, commBasis, month));
 
   // Searching narrows the calendar only; the month's totals stay complete.
   const dealsByDate = Map.groupBy(
@@ -182,19 +180,10 @@ export function SalesCalendar({
         </div>
 
         <div className="flex flex-col @md:flex-row @md:items-center justify-between gap-2.5 pt-3 border-t border-cream">
-          <FilterChips
-            allLabel={`เซลล์ทุกคน (${salespeople.length})`}
-            options={salespeople.map(({ id, name, baseRate, theme }) => ({
-              key: id,
-              label: `${name} (${baseRate}%)`,
-              dot: PACKAGE_THEMES[theme].dot,
-              activeClass: PACKAGE_THEMES[theme].badge,
-            }))}
-            active={new Set(team.map((person) => person.id))}
-            onChange={(shown) =>
-              setHidden(new Set(salespeople.map(({ id }) => id).filter((id) => !shown.has(id))))
-            }
-            onEmpty={() => showToast("ต้องเลือกแสดงเซลล์อย่างน้อย 1 คน")}
+          <SellerChips
+            salespeople={salespeople}
+            hidden={hidden}
+            onHiddenChange={onHiddenChange}
           />
           <Legend items={LEGEND} dotClass="rounded-sm" gap="gap-1.5" />
         </div>

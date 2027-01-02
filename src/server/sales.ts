@@ -3,6 +3,7 @@ import { DEFAULT_DEALS, DEFAULT_SALESPEOPLE } from "@/data/default-sales";
 import {
   DEFAULT_SALES_SETTINGS,
   type Deal,
+  type PayoutStatus,
   type SalesData,
   type Salesperson,
   type SalesSettings,
@@ -50,6 +51,15 @@ export async function getSalesData(): Promise<SalesData> {
     return getSalesData();
   }
   return { ...settings, salespeople: people, deals: dealList };
+}
+
+/** Returns false when none of these deals exist any more. */
+export async function setPayoutStatus(ids: string[], payoutStatus: PayoutStatus) {
+  const result = await collections().deals.updateMany(
+    { _id: { $in: ids } },
+    { $set: { payoutStatus, updatedAt: new Date() } },
+  );
+  return result.matchedCount > 0;
 }
 
 /** Keeps the person's deals. Returns false when it is the only person left. */

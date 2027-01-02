@@ -5,7 +5,7 @@ import {
   type BookingPackage,
   type MilestoneKey,
 } from "@/data/bookings";
-import { downloadFile } from "./files";
+import { downloadCsv, type CsvColumn } from "./files";
 
 export const MILESTONE_DATES = {
   shoot: "shootDate",
@@ -30,7 +30,7 @@ export const getMilestones = (bookings: Booking[], types: ReadonlySet<MilestoneK
 
 export const formatBaht = (amount: number) => `฿${amount.toLocaleString("th-TH")}`;
 
-const MONTHS_SHORT_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+export const MONTHS_SHORT_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
 export function formatShortDate(date: string) {
   const [, month, day] = date.split("-").map(Number);
@@ -112,18 +112,11 @@ const CSV_COLUMNS: [string, (booking: Booking, packages: BookingPackage[]) => st
   ["หมายเหตุ", (b) => b.note],
 ];
 
-function csvCell(value: string | number) {
-  // Excel would run text that starts like a formula, so mark it as plain text.
-  const text = typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${String(text).replaceAll('"', '""')}"`;
-}
-
-export function downloadCsv(bookings: Booking[], packages: BookingPackage[]) {
-  const rows = [
-    CSV_COLUMNS.map(([header]) => header),
-    ...bookings.map((booking) => CSV_COLUMNS.map(([, value]) => value(booking, packages))),
-  ];
-  // The mark at the start makes Excel read the file as UTF-8.
-  const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\n")}`;
-  downloadFile("W-Studio-Client-Bookings-2027.csv", csv, "text/csv;charset=utf-8;");
-}
+export const downloadBookingsCsv = (bookings: Booking[], packages: BookingPackage[]) =>
+  downloadCsv(
+    "W-Studio-Client-Bookings-2027.csv",
+    CSV_COLUMNS.map(
+      ([header, value]): CsvColumn<Booking> => [header, (booking) => value(booking, packages)],
+    ),
+    bookings,
+  );

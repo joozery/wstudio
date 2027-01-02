@@ -5,7 +5,7 @@ import {
   type BookingPackage,
 } from "@/data/bookings";
 import { YEAR } from "@/data/calendar";
-import { downloadCsv } from "./bookings";
+import { downloadBookingsCsv } from "./bookings";
 import { downloadJson, parseBackup } from "./files";
 import { createRemoteStore, removeById, upsertById } from "./remote-store";
 
@@ -101,5 +101,5 @@ export function exportJson() {
 
 export function exportCsv() {
   const { bookings, packages } = getSnapshot();
-  downloadCsv(bookings, packages);
+  downloadBookingsCsv(bookings, packages);
 }

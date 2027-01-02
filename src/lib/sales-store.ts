@@ -2,12 +2,14 @@ import { YEAR } from "@/data/calendar";
 import {
   DEFAULT_SALES_SETTINGS,
   type Deal,
+  type PayoutStatus,
   type SalesData,
   type Salesperson,
   type SalesSettings,
 } from "@/data/sales";
 import { downloadJson, parseBackup } from "./files";
 import { createRemoteStore, removeById, upsertById } from "./remote-store";
+import { downloadDealsCsv } from "./sales";
 
 const store = createRemoteStore<SalesData>("/sales-data", {
   ...DEFAULT_SALES_SETTINGS,
@@ -34,6 +36,14 @@ export async function saveDeal(draft: Draft<Deal>) {
 export async function deleteDeal(id: string) {
   await write("DELETE", `/deals/${encodeURIComponent(id)}`);
   update(({ deals }) => ({ deals: removeById(deals, id) }));
+}
+
+/** Changes only the status, so other changes to these deals are kept. */
+export async function setPayoutStatus(ids: string[], payoutStatus: PayoutStatus) {
+  await write("PUT", "/deal-payouts", { ids, payoutStatus });
+  update(({ deals }) => ({
+    deals: deals.map((deal) => (ids.includes(deal.id) ? { ...deal, payoutStatus } : deal)),
+  }));
 }
 
 export async function saveSalesperson(draft: Draft<Salesperson>) {
@@ -73,6 +83,8 @@ export async function importData(json: string) {
   update(data);
   return { ...data, skipped };
 }
+
+export const exportCsv = () => downloadDealsCsv(getSnapshot());
 
 export function exportJson() {
   const { commBasis, cutoffDay, salespeople, deals } = getSnapshot();

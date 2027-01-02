@@ -8,6 +8,7 @@ interface SettingsDialogProps {
   onClose: () => void;
   onCutoffDayChange: (day: number) => void;
   onExport: () => void;
+  onExportCsv: () => void;
   onImport: (file: File) => void;
   onClear: () => void;
 }
@@ -18,6 +19,7 @@ export function SettingsDialog({
   onClose,
   onCutoffDayChange,
   onExport,
+  onExportCsv,
   onImport,
   onClear,
 }: SettingsDialogProps) {
@@ -67,6 +69,13 @@ export function SettingsDialog({
           tag="JSON"
           tagClass="text-goldDark bg-cream"
           onClick={onExport}
+        />
+        <ActionRow
+          title="ส่งออกเป็น Excel (.CSV)"
+          description="รายการขายทั้งปีพร้อมค่าคอมฯ สำหรับฝ่ายบัญชี"
+          tag="CSV"
+          tagClass="text-sage bg-sageSoft"
+          onClick={onExportCsv}
         />
         <ImportRow
           title="นำเข้าไฟล์สำรอง (.JSON)"

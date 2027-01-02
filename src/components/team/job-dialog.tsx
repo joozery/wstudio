@@ -14,6 +14,7 @@ import { FORM_FIELD, FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/sty
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { CouplePicker } from "./couple-picker";
 import { LABEL_ACTION } from "./label-dialog";
 
 const SELECT = "w-full h-[45px] px-3.5 text-sm";
@@ -61,6 +62,7 @@ function JobForm({
   onEditJobType,
 }: JobFormProps & { draft: Draft<Job>; titleRef: RefObject<HTMLInputElement | null> }) {
   const showToast = useToast();
+  const [title, setTitle] = useState(draft.title);
   const [date, setDate] = useState(draft.date);
   const [jobType, setJobType] = useState(draft.jobType);
   const [staffIds, setStaffIds] = useState(draft.staffIds);
@@ -74,7 +76,7 @@ function JobForm({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "").trim();
-    if (saving || !value("title") || !date) return;
+    if (saving || !title.trim() || !date) return;
     if (staffIds.length === 0) {
       showToast("กรุณาเลือกทีมงานที่รับผิดชอบอย่างน้อย 1 คน");
       return;
@@ -82,7 +84,7 @@ function JobForm({
     setSaving(true);
     await onSave({
       id: draft.id,
-      title: value("title"),
+      title: title.trim(),
       date,
       time: value("time"),
       jobType: selectedType,
@@ -98,16 +100,19 @@ function JobForm({
     <form onSubmit={handleSubmit} className="px-5 pb-5 pt-9 space-y-4 overflow-y-auto flex-1">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div className="sm:col-span-2">
-          <label htmlFor="job-title" className={FORM_LABEL}>
-            ชื่องาน / คู่บ่าวสาว <span className="text-terracotta">*</span>
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="job-title" className={FORM_LABEL}>
+              ชื่องาน / คู่บ่าวสาว <span className="text-terracotta">*</span>
+            </label>
+            <CouplePicker onPick={setTitle} />
+          </div>
           <input
             ref={titleRef}
             id="job-title"
-            name="title"
             type="text"
             required
-            defaultValue={draft.title}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
             placeholder="เช่น งานแต่งคุณณิชา-คุณภีม หรือ พรีเวดดิ้ง คุณแพรว-คุณนนท์"
             className={`${FORM_FIELD_TALL} focus:border-champagne`}
           />

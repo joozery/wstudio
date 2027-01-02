@@ -5,7 +5,7 @@ import {
   dealsInMonth,
   formatBahtShort,
   getCommission,
-  getPersonMonth,
+  getPersonResult,
   getSalesLabel,
   getTotals,
 } from "@/lib/sales";
@@ -26,7 +26,7 @@ export function SalesSheet({ data, month }: { data: SalesData; month: number }) 
   const { salespeople, commBasis, cutoffDay } = data;
   const deals = dealsInMonth(data.deals, month).sort(byDate);
   const totals = getTotals(deals, commBasis);
-  const resultOf = (person: Salesperson) => getPersonMonth(person, deals, commBasis);
+  const resultOf = (person: Salesperson) => getPersonResult(person, deals, commBasis, month);
   const bonus = salespeople.reduce((total, person) => total + resultOf(person).bonus, 0);
 
   const dealColumns: Column<Deal>[] = [

@@ -3,9 +3,10 @@
 import { useSearchParams } from "next/navigation";
 import { SalesApp } from "@/components/sales/sales-app";
 import { BookingsApp } from "./bookings-app";
-import { getView } from "./tabs";
+import { getSalesView, getView } from "./tabs";
 
 export function BookingsPage() {
-  const view = getView(useSearchParams().get("view"));
-  return view === "sales" ? <SalesApp /> : <BookingsApp view={view} />;
+  const param = useSearchParams().get("view");
+  const salesView = getSalesView(param);
+  return salesView ? <SalesApp view={salesView} /> : <BookingsApp view={getView(param)} />;
 }

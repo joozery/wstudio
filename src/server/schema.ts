@@ -190,6 +190,11 @@ export const dealSchema = z.object({
   note: longText,
 }) satisfies z.ZodType<Deal>;
 
+export const dealPayoutsSchema = z.object({
+  ids: z.array(id).min(1).max(10000),
+  payoutStatus: dealSchema.shape.payoutStatus,
+});
+
 export const salesSettingsSchema = z.object({
   commBasis: z.enum(COMMISSION_BASES),
   cutoffDay: z.number().int().min(1).max(31),
