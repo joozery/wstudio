@@ -1,5 +1,5 @@
 import { HOLIDAYS_2027 } from "@/data/holidays";
-import { JOB_TYPES, type Job, type Leave, type Staff } from "@/data/team";
+import type { Job, JobType, Leave, Staff } from "@/data/team";
 import { DAY_SHORT_TH, parseDate } from "@/lib/dates";
 import { isConflict, matchesJob } from "@/lib/team";
 
@@ -100,6 +100,7 @@ interface DayCellProps extends CellActions {
   jobs: Job[];
   leaves: Leave[];
   query: string;
+  jobTypeOf: (id: string) => JobType;
 }
 
 export function DayCell({
@@ -108,6 +109,7 @@ export function DayCell({
   jobs,
   leaves,
   query,
+  jobTypeOf,
   onAssign,
   onEditJob,
   onEditLeave,
@@ -139,7 +141,7 @@ export function DayCell({
             e.stopPropagation();
             onEditJob(job);
           }}
-          className={`${query && matchesJob(job, query) ? "ring-2 ring-espresso " : ""}block w-full text-left px-1.5 py-1 rounded-md text-[10px] leading-tight font-medium truncate hover:brightness-95 mb-0.5 ${JOB_TYPES[job.jobType].bar}`}
+          className={`${query && matchesJob(job, query) ? "ring-2 ring-espresso " : ""}block w-full text-left px-1.5 py-1 rounded-md text-[10px] leading-tight font-medium truncate hover:brightness-95 mb-0.5 ${jobTypeOf(job.jobType).bar}`}
         >
           {job.title}
         </button>

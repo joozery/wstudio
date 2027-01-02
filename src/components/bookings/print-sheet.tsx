@@ -1,7 +1,6 @@
 import {
   MILESTONE_KEYS,
   MILESTONES,
-  PACKAGE_THEMES,
   type Booking,
   type BookingData,
   type BookingPackage,
@@ -9,7 +8,6 @@ import {
 import { MONTHS_META } from "@/data/calendar";
 import { HOLIDAYS_2027 } from "@/data/holidays";
 import {
-  formatBaht,
   getMilestones,
   getPackageLabel,
   getPayment,
@@ -33,7 +31,6 @@ import {
 } from "@/components/print/parts";
 
 export const PRINT_OPTIONS = [
-  { value: "pipeline", label: "ทะเบียนลูกค้า & ชำระเงิน ทั้งหมด" },
   { value: "availability", label: "วันว่าง & คิวถ่าย ทั้งปี" },
   ...MONTH_PRINT_OPTIONS,
 ];
@@ -45,7 +42,6 @@ const QUOTA_COLORS = {
 };
 
 export function BookingsSheet({ data, option }: { data: BookingData; option: string }) {
-  if (option === "pipeline") return <RegistrySheet data={data} />;
   if (option === "availability") return <AvailabilitySheet data={data} />;
   return <MonthSheet data={data} month={Number(option)} />;
 }
@@ -63,112 +59,6 @@ function Contact({ booking }: { booking: Booking }) {
 function PackagePill({ booking, packages }: { booking: Booking; packages: BookingPackage[] }) {
   const { name, badge } = getPackageLabel(packages, booking.packageType);
   return <Pill className={badge}>{name}</Pill>;
-}
-
-function RegistrySheet({ data: { bookings, packages } }: { data: BookingData }) {
-  const payments = bookings.map(getPayment);
-  const total = (key: "price" | "paid" | "balance") =>
-    formatBaht(payments.reduce((sum, payment) => sum + payment[key], 0));
-  const date = (value: string) => (value ? printDate(value) : "ยังไม่ระบุ");
-
-  const columns: Column<Booking>[] = [
-    {
-      head: "รหัส / สถานะ",
-      width: "10%",
-      cell: (b) => (
-        <>
-          <b className="font-semibold">{b.bookingCode}</b>
-          <div>{b.status}</div>
-        </>
-      ),
-    },
-    {
-      head: "คู่บ่าวสาว / ติดต่อ",
-      width: "16%",
-      cell: (b) => (
-        <>
-          <Contact booking={b} />
-          <div className="text-taupe">{`AE ${b.salesAE || "-"}`}</div>
-        </>
-      ),
-    },
-    {
-      head: "แพ็กเกจ / การชำระเงิน",
-      width: "20%",
-      cell: (b) => {
-        const { price, paid, balance, label, badge } = getPayment(b);
-        return (
-          <>
-            <PackagePill booking={b} packages={packages} />
-            <div>{`ราคา ${formatBaht(price)}`}</div>
-            <div>{`ชำระแล้ว ${formatBaht(paid)}`}</div>
-            {balance > 0 ? (
-              <b className="font-semibold text-terracotta">{`คงเหลือ ${formatBaht(balance)}`}</b>
-            ) : (
-              <Pill className={`border-transparent ${badge}`}>{label}</Pill>
-            )}
-          </>
-        );
-      },
-    },
-    {
-      head: "กำหนดการ",
-      width: "18%",
-      cell: (b) => (
-        <>
-          <div>{`ฟิตติ้ง ${date(b.fittingDate)}`}</div>
-          <div>{`ถ่าย ${date(b.shootDate)}`}</div>
-          <div>{`ส่งงาน ${date(b.deliveryDate)}`}</div>
-          <div>{`แต่งจริง ${date(b.weddingDate)}`}</div>
-        </>
-      ),
-    },
-    {
-      head: "รอบ / สถานที่",
-      width: "18%",
-      cell: (b) => (
-        <>
-          <div>{b.shootSlot}</div>
-          <div>{`ถ่ายที่ ${b.studioSet || "-"}`}</div>
-          <div>{`จัดงานที่ ${b.venue || "-"}`}</div>
-        </>
-      ),
-    },
-    { head: "หมายเหตุ", cell: (b) => b.note },
-  ];
-
-  const packageColumns: Column<BookingPackage>[] = [
-    {
-      head: "แพ็กเกจ",
-      width: "26%",
-      cell: (item) => <Pill className={PACKAGE_THEMES[item.theme].badge}>{item.name}</Pill>,
-    },
-    { head: "ราคามาตรฐาน", width: "12%", cell: (item) => formatBaht(item.defaultPrice) },
-    {
-      head: "ลูกค้าจอง",
-      width: "10%",
-      cell: (item) => `${bookings.filter((b) => b.packageType === item.id).length} คู่`,
-    },
-    { head: "รายละเอียด", cell: (item) => item.desc },
-  ];
-
-  return (
-    <Sheet
-      title="ทะเบียนลูกค้าและการชำระเงิน"
-      subtitle="ลูกค้าทุกคู่ พร้อมข้อมูลติดต่อ กำหนดการ และยอดคงเหลือ"
-      stats={[
-        { label: "ลูกค้า", value: `${bookings.length} คู่` },
-        { label: "มูลค่ารวม", value: total("price") },
-        { label: "ชำระแล้ว", value: total("paid") },
-        { label: "คงเหลือ", value: total("balance") },
-      ]}
-    >
-      <Table columns={columns} rows={bookings} empty="ยังไม่มีการจอง" />
-      <Section title="แพ็กเกจมาตรฐาน">
-        <Table columns={packageColumns} rows={packages} empty="ยังไม่มีแพ็กเกจ" />
-      </Section>
-    </Sheet>
-  );
 }
 
 const MILESTONE_COLUMNS: Column<Milestone & { id: string }>[] = [

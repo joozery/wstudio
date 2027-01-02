@@ -2,6 +2,7 @@ import "server-only";
 import { MongoClient, type Db } from "mongodb";
 import type { CalendarEvent } from "@/data/calendar";
 import type { Plan } from "@/data/plans";
+import type { SalesSettings } from "@/data/sales";
 import type { ListDoc } from "./list";
 
 export interface EventDoc extends Omit<CalendarEvent, "id"> {
@@ -51,6 +52,10 @@ export interface SettingDoc {
   value: number;
 }
 
+export interface SalesSettingsDoc extends SalesSettings {
+  _id: string;
+}
+
 /** Copy of the calendar page. */
 export interface BackupDoc {
   createdAt: Date;
@@ -64,7 +69,7 @@ export interface BackupDoc {
 export interface PageBackupDoc {
   createdAt: Date;
   reason: "import" | "reset";
-  page: "bookings" | "team";
+  page: "bookings" | "team" | "sales";
   data: Record<string, unknown>;
 }
 
@@ -98,6 +103,11 @@ export const collections = () => {
     staff: db.collection<ListDoc>("staff"),
     jobs: db.collection<ListDoc>("jobs"),
     leaves: db.collection<ListDoc>("leaves"),
+    departments: db.collection<ListDoc>("departments"),
+    jobTypes: db.collection<ListDoc>("job_types"),
+    salespeople: db.collection<ListDoc>("salespeople"),
+    deals: db.collection<ListDoc>("deals"),
+    salesSettings: db.collection<SalesSettingsDoc>("sales_settings"),
     admins: db.collection<AdminDoc>("admins"),
     sessions: db.collection<SessionDoc>("sessions"),
     loginAttempts: db.collection<LoginAttemptDoc>("login_attempts"),

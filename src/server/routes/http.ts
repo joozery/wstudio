@@ -40,15 +40,19 @@ export function addListRoutes<T extends { id: string }>(
   schema: z.ZodType<T>,
   list: List<T>,
   goneMessage: string,
+  /** Extra check before saving, for what the schema cannot know; throws to refuse. */
+  check?: (item: T) => Promise<void>,
 ) {
   routes.post(path, async (c) => {
     const item = validate(schema, await readJson(c));
+    await check?.(item);
     await list.create(item);
     return c.json(item, 201);
   });
   routes.put(`${path}/:id`, async (c) => {
     const body = await readJson(c);
     const item = validate(schema, { ...(body as object), id: c.req.param("id") });
+    await check?.(item);
     if (!(await list.update(item))) throw new HTTPException(404, { message: goneMessage });
     return c.json(item);
   });

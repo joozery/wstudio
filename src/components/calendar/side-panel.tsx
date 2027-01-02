@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type EventStatus,
 } from "@/data/calendar";
+import type { CalendarJob } from "@/lib/calendar-jobs";
 import { DAY_NAMES_TH, parseDate } from "@/lib/dates";
 import { Icon } from "@/components/ui/icons";
 
@@ -20,11 +21,13 @@ const STATUS_STYLES: Record<EventStatus, string> = {
 interface DayAgendaProps {
   date: string;
   events: CalendarEvent[];
+  /** Team jobs of the day, shown by name only. */
+  jobs: CalendarJob[];
   onAdd: () => void;
   onEditEvent: (event: CalendarEvent) => void;
 }
 
-export function DayAgenda({ date, events, onAdd, onEditEvent }: DayAgendaProps) {
+export function DayAgenda({ date, events, jobs, onAdd, onEditEvent }: DayAgendaProps) {
   const { month, day, weekday } = parseDate(date);
   const meta = MONTHS_META[month];
 
@@ -52,7 +55,7 @@ export function DayAgenda({ date, events, onAdd, onEditEvent }: DayAgendaProps) 
       </div>
 
       <div className="mt-3.5 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-        {events.length === 0 && (
+        {events.length === 0 && jobs.length === 0 && (
           <div className="text-center py-7 px-3 rounded-xl border border-dashed border-sand bg-ivory/50">
             <p className="text-xs text-taupe">ยังไม่มีตารางงานในวันนี้</p>
             <button
@@ -64,6 +67,20 @@ export function DayAgenda({ date, events, onAdd, onEditEvent }: DayAgendaProps) 
             </button>
           </div>
         )}
+        {jobs.map((job) => (
+          <div
+            key={job.id}
+            className="flex items-center justify-between gap-2 p-3 rounded-xl border border-sand/80 bg-ivory/40"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${job.dot}`} />
+              <span className="text-sm font-semibold text-espresso [overflow-wrap:anywhere]">
+                {job.title}
+              </span>
+            </span>
+            <span className="shrink-0 text-[10px] text-taupe">คิวทีมงาน</span>
+          </div>
+        ))}
         {events.map((ev) => (
           <AgendaCard key={ev.id} event={ev} onEdit={() => onEditEvent(ev)} />
         ))}

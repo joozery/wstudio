@@ -8,8 +8,10 @@ import {
   type CategoryKey,
 } from "@/data/calendar";
 import { getPlan, monthPlanId, type Plan } from "@/data/plans";
+import { toCalendarJobs } from "@/lib/calendar-jobs";
 import * as store from "@/lib/calendar-store";
 import { monthPrefix, parseDate, toDateStr } from "@/lib/dates";
+import * as teamStore from "@/lib/team-store";
 import { PrintDialog } from "@/components/print/print-dialog";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
@@ -27,6 +29,11 @@ import { YearView } from "./year-view";
 
 export function CalendarApp() {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
+  const team = useSyncExternalStore(
+    teamStore.subscribe,
+    teamStore.getSnapshot,
+    teamStore.getServerSnapshot,
+  );
   const viewParam = useSearchParams().get("view");
   const view: View = viewParam === "year" || viewParam === "roadmap" ? viewParam : "month";
   const showToast = useToast();
@@ -51,6 +58,21 @@ export function CalendarApp() {
       `${ev.title} ${ev.note} ${ev.status}`.toLowerCase().includes(query),
   );
   const eventsByDate = Map.groupBy(monthEvents, (ev) => ev.date);
+  const jobs = toCalendarJobs(team);
+  const jobsByDate = Map.groupBy(
+    jobs.filter(
+      (job) =>
+        job.date.startsWith(monthPrefix(month)) &&
+        activeCategories.has(job.category) &&
+        job.title.toLowerCase().includes(query),
+    ),
+    (job) => job.date,
+  );
+
+  function retry() {
+    if (data.status === "error") void store.retry();
+    if (team.status === "error") void teamStore.retry();
+  }
 
   function openNewEvent() {
     setDraft({
@@ -171,13 +193,13 @@ export function CalendarApp() {
       />
 
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-        {data.status === "error" && (
+        {(data.status === "error" || team.status === "error") && (
           <div
             role="alert"
             className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-terracotta/30 bg-terraSoft px-4 py-3 text-sm text-terracotta"
           >
             <span>โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ</span>
-            <button type="button" onClick={store.retry} className="font-medium underline">
+            <button type="button" onClick={retry} className="font-medium underline">
               ลองใหม่
             </button>
           </div>
@@ -199,6 +221,7 @@ export function CalendarApp() {
                 month={month}
                 selectedDate={selectedDate}
                 eventsByDate={eventsByDate}
+                jobsByDate={jobsByDate}
                 onSelectDay={setSelectedDate}
                 onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
               />
@@ -206,6 +229,7 @@ export function CalendarApp() {
                 <DayAgenda
                   date={selectedDate}
                   events={eventsByDate.get(selectedDate) ?? []}
+                  jobs={jobsByDate.get(selectedDate) ?? []}
                   onAdd={openNewEvent}
                   onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
                 />
@@ -270,11 +294,11 @@ export function CalendarApp() {
       <PrintDialog
         open={printOpen}
         onClose={() => setPrintOpen(false)}
-        ready={data.status === "ready"}
+        ready={data.status === "ready" && team.status === "ready"}
         options={PRINT_OPTIONS}
         current={view === "month" ? String(month) : view}
       >
-        {(option) => <CalendarSheet data={data} option={option} />}
+        {(option) => <CalendarSheet data={data} jobs={jobs} option={option} />}
       </PrintDialog>
       <ConfirmDialog request={confirm ?? legacyRequest} onClose={() => setConfirm(null)} />
     </>

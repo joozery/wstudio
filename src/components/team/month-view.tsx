@@ -1,12 +1,6 @@
-import {
-  JOB_TYPES,
-  type DepartmentKey,
-  type Job,
-  type Leave,
-  type TeamData,
-} from "@/data/team";
+import type { Job, Leave, TeamData } from "@/data/team";
 import { monthPrefix, parseDate } from "@/lib/dates";
-import { getFreeStaff, type Conflict } from "@/lib/team";
+import { getFreeStaff, jobTypeLookup, type Conflict } from "@/lib/team";
 import { MonthGrid } from "@/components/studio/month-grid";
 import { DispatchBoard } from "./dispatch-board";
 
@@ -19,7 +13,7 @@ interface MonthViewProps {
   selectedDate: string;
   onSelectDate: (date: string) => void;
   query: string;
-  departments: ReadonlySet<DepartmentKey>;
+  departments: ReadonlySet<string>;
   onAddJob: (staffIds: string[]) => void;
   onAddLeave: () => void;
   onEditJob: (job: Job) => void;
@@ -39,6 +33,7 @@ export function MonthView({
   onEditLeave,
 }: MonthViewProps) {
   const { month } = parseDate(selectedDate);
+  const jobTypeOf = jobTypeLookup(data);
   const staffById = new Map(data.staff.map((person) => [person.id, person]));
   const conflictDates = new Set(conflicts.map((conflict) => conflict.date));
 
@@ -57,8 +52,8 @@ export function MonthView({
       date: job.date,
       key: job.id,
       title: job.title,
-      dot: JOB_TYPES[job.jobType].dot,
-      pillClass: `justify-between ${JOB_TYPES[job.jobType].pill}`,
+      dot: jobTypeOf(job.jobType).dot,
+      pillClass: `justify-between ${jobTypeOf(job.jobType).pill}`,
       content: (
         <>
           <span className="truncate font-medium">{job.title}</span>

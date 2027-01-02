@@ -2,19 +2,19 @@ import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "radix-ui";
 import { YEAR } from "@/data/calendar";
 import {
-  DEPARTMENTS,
   JOB_STATUSES,
-  JOB_TYPE_OPTIONS,
+  type CustomLabel,
   type Job,
-  type JobType,
   type Staff,
   type TeamData,
 } from "@/data/team";
+import { departmentLookup, getJobTypes } from "@/lib/team";
 import type { Draft } from "@/lib/team-store";
 import { FORM_FIELD, FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { LABEL_ACTION } from "./label-dialog";
 
 const SELECT = "w-full h-[45px] px-3.5 text-sm";
 
@@ -23,6 +23,9 @@ interface JobFormProps {
   /** Resolves once saved, or once the failure has been reported. */
   onSave: (job: Draft<Job>) => Promise<void>;
   onDelete: (id: string) => void;
+  /** `onAdded` gets the id of the new job type. */
+  onAddJobType: (onAdded: (id: string) => void) => void;
+  onEditJobType: (jobType: CustomLabel) => void;
 }
 
 interface JobDialogProps extends JobFormProps {
@@ -54,11 +57,18 @@ function JobForm({
   data,
   onSave,
   onDelete,
+  onAddJobType,
+  onEditJobType,
 }: JobFormProps & { draft: Draft<Job>; titleRef: RefObject<HTMLInputElement | null> }) {
   const showToast = useToast();
   const [date, setDate] = useState(draft.date);
+  const [jobType, setJobType] = useState(draft.jobType);
   const [staffIds, setStaffIds] = useState(draft.staffIds);
   const [saving, setSaving] = useState(false);
+  const jobTypes = getJobTypes(data);
+  // The chosen type may have been deleted from the dialog on top of this one.
+  const selectedType = jobTypes.some(({ id }) => id === jobType) ? jobType : jobTypes[0].id;
+  const customType = data.jobTypes.find(({ id }) => id === selectedType);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -75,7 +85,7 @@ function JobForm({
       title: value("title"),
       date,
       time: value("time"),
-      jobType: value("jobType") as JobType,
+      jobType: selectedType,
       status: value("status") as Job["status"],
       location: value("location"),
       note: value("note"),
@@ -131,14 +141,34 @@ function JobForm({
           />
         </div>
         <div>
-          <label htmlFor="job-type" className={FORM_LABEL}>
-            ประเภทงาน
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="job-type" className={FORM_LABEL}>
+              ประเภทงาน
+            </label>
+            <span className="flex items-center gap-3 mb-1">
+              {customType && (
+                <button
+                  type="button"
+                  onClick={() => onEditJobType(customType)}
+                  className={LABEL_ACTION}
+                >
+                  แก้ไขประเภทนี้
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onAddJobType(setJobType)}
+                className={LABEL_ACTION}
+              >
+                + เพิ่มประเภท
+              </button>
+            </span>
+          </div>
           <Select
             id="job-type"
-            name="jobType"
-            defaultValue={draft.jobType}
-            options={[...JOB_TYPE_OPTIONS]}
+            value={selectedType}
+            onValueChange={setJobType}
+            options={jobTypes.map(({ id, option }) => ({ value: id, label: option }))}
             className={SELECT}
           />
         </div>
@@ -228,6 +258,7 @@ interface StaffPickerProps {
 }
 
 function StaffPicker({ data, date, jobId, selected, onChange }: StaffPickerProps) {
+  const departmentOf = departmentLookup(data);
   const otherJobs = data.jobs.filter((job) => job.date === date && job.id !== jobId);
   const people = data.staff.map((person) => ({
     person,
@@ -270,6 +301,7 @@ function StaffPicker({ data, date, jobId, selected, onChange }: StaffPickerProps
           <StaffOption
             key={person.id}
             person={person}
+            color={departmentOf(person.dept).color}
             busyWith={busyJob?.title}
             leaveType={leave?.leaveType}
             checked={selected.includes(person.id)}
@@ -283,13 +315,22 @@ function StaffPicker({ data, date, jobId, selected, onChange }: StaffPickerProps
 
 interface StaffOptionProps {
   person: Staff;
+  /** Color of the department. */
+  color: string;
   busyWith: string | undefined;
   leaveType: string | undefined;
   checked: boolean;
   onToggle: () => void;
 }
 
-function StaffOption({ person, busyWith, leaveType, checked, onToggle }: StaffOptionProps) {
+function StaffOption({
+  person,
+  color,
+  busyWith,
+  leaveType,
+  checked,
+  onToggle,
+}: StaffOptionProps) {
   let status = <span className="text-[10px] font-medium text-sage">ว่าง</span>;
   if (busyWith) {
     status = (
@@ -323,9 +364,7 @@ function StaffOption({ person, busyWith, leaveType, checked, onToggle }: StaffOp
         />
         <span className="block min-w-0">
           <span className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${DEPARTMENTS[person.dept].color}`}
-            />
+            <span className={`w-2 h-2 rounded-full shrink-0 ${color}`} />
             <span className="text-xs font-semibold text-espresso truncate">{person.nickname}</span>
           </span>
           <span className="block text-[10px] text-taupe truncate">{person.role}</span>

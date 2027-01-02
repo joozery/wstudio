@@ -26,7 +26,7 @@ import {
   ToolbarCard,
 } from "@/components/studio/toolbar";
 import { useToast } from "@/components/ui/toast";
-import { DayPanel, PackageRates } from "./side-panel";
+import { DayPanel, PackageRates, UndatedBookings } from "./side-panel";
 
 const MILESTONE_OPTIONS = MILESTONE_KEYS.map((key) => ({
   key,
@@ -194,6 +194,7 @@ export function CalendarView({
             onEdit={onEdit}
             onPay={onPay}
           />
+          <UndatedBookings bookings={found} onEdit={onEdit} />
           <PackageRates packages={packages} onOpenPackage={onOpenPackage} />
         </aside>
       </div>

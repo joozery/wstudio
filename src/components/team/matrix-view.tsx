@@ -1,8 +1,15 @@
 import { Fragment } from "react";
 import { MONTHS_META } from "@/data/calendar";
-import { DEPARTMENTS, DEPARTMENT_KEYS, type DepartmentKey, type TeamData } from "@/data/team";
+import type { TeamData } from "@/data/team";
 import { daysInMonth, monthPrefix, toDateStr } from "@/lib/dates";
-import { cellKey, groupByCell, isConflict, matchesJob } from "@/lib/team";
+import {
+  cellKey,
+  getDepartments,
+  groupByCell,
+  isConflict,
+  jobTypeLookup,
+  matchesJob,
+} from "@/lib/team";
 import { DayCell, DayHeading, StaffCell, type CellActions } from "./matrix-cells";
 import { MonthKpis } from "./month-kpis";
 import type { Period } from "./team-toolbar";
@@ -12,7 +19,7 @@ interface MatrixViewProps extends CellActions {
   month: number;
   period: Period;
   query: string;
-  departments: ReadonlySet<DepartmentKey>;
+  departments: ReadonlySet<string>;
   onOpenDate: (date: string) => void;
 }
 
@@ -25,6 +32,7 @@ export function MatrixView({
   onOpenDate,
   ...actions
 }: MatrixViewProps) {
+  const jobTypeOf = jobTypeLookup(data);
   const prefix = monthPrefix(month);
   const jobs = data.jobs.filter((job) => job.date.startsWith(prefix));
   const leaves = data.leaves.filter((leave) => leave.date.startsWith(prefix));
@@ -90,19 +98,17 @@ export function MatrixView({
                   </td>
                 </tr>
               )}
-              {DEPARTMENT_KEYS.map((key) => {
-                const members = visibleStaff.filter((person) => person.dept === key);
+              {getDepartments(data).map(({ id, label, color }) => {
+                const members = visibleStaff.filter((person) => person.dept === id);
                 if (members.length === 0) return null;
                 return (
-                  <Fragment key={key}>
+                  <Fragment key={id}>
                     <tr className="bg-ivory/90">
                       <td className="sticky-col bg-ivory py-1.5 px-3.5 border-r border-sand">
                         <div className="flex items-center gap-2">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-full ${DEPARTMENTS[key].color}`}
-                          />
+                          <span className={`w-2.5 h-2.5 rounded-full ${color}`} />
                           <span className="text-[11px] font-semibold uppercase tracking-wide text-espresso">
-                            {DEPARTMENTS[key].label}
+                            {label}
                           </span>
                         </div>
                       </td>
@@ -124,6 +130,7 @@ export function MatrixView({
                               jobs={cell?.jobs ?? []}
                               leaves={cell?.leaves ?? []}
                               query={query}
+                              jobTypeOf={jobTypeOf}
                               {...actions}
                             />
                           );

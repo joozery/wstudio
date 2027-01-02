@@ -1,14 +1,9 @@
 import { MONTHS_META } from "@/data/calendar";
-import {
-  DEPARTMENTS,
-  DEPARTMENT_KEYS,
-  type DepartmentKey,
-  type Staff,
-  type TeamData,
-} from "@/data/team";
+import type { CustomLabel, Staff, TeamData } from "@/data/team";
 import { monthPrefix, parseDate } from "@/lib/dates";
-import type { Conflict } from "@/lib/team";
+import { getDepartments, type Conflict } from "@/lib/team";
 import { Icon } from "@/components/ui/icons";
+import { LABEL_ACTION } from "./label-dialog";
 
 /** The workload bars are full at this many jobs a month, or at the busiest person's count. */
 const FULL_WORKLOAD = 6;
@@ -18,14 +13,16 @@ interface RosterViewProps {
   conflicts: Conflict[];
   month: number;
   query: string;
-  departments: ReadonlySet<DepartmentKey>;
+  departments: ReadonlySet<string>;
   onOpenDate: (date: string) => void;
   onAddStaff: () => void;
   onEditStaff: (staff: Staff) => void;
+  onAddDepartment: () => void;
+  onEditDepartment: (department: CustomLabel) => void;
 }
 
 export function RosterView({
-  data: { staff, jobs, leaves },
+  data,
   conflicts,
   month,
   query,
@@ -33,7 +30,10 @@ export function RosterView({
   onOpenDate,
   onAddStaff,
   onEditStaff,
+  onAddDepartment,
+  onEditDepartment,
 }: RosterViewProps) {
+  const { staff, jobs, leaves } = data;
   const prefix = monthPrefix(month);
   const workloads = new Map(
     staff.map((person) => {
@@ -64,35 +64,57 @@ export function RosterView({
             เพื่อกระจายงานอย่างสมดุล
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onAddStaff}
-          className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs @sm:text-sm font-medium shadow-sm transition-all"
-        >
-          <Icon name="userPlus" className="w-4 h-4 text-champagne" strokeWidth={2.2} />
-          <span>เพิ่มทีมงาน / ฟรีแลนซ์</span>
-        </button>
+        <div className="shrink-0 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onAddDepartment}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-sand bg-white hover:bg-cream text-espresso text-xs @sm:text-sm font-medium transition-all"
+          >
+            <Icon name="plus" className="w-4 h-4 text-champagne" strokeWidth={2.2} />
+            <span>เพิ่มแผนก</span>
+          </button>
+          <button
+            type="button"
+            onClick={onAddStaff}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs @sm:text-sm font-medium shadow-sm transition-all"
+            >
+            <Icon name="userPlus" className="w-4 h-4 text-champagne" strokeWidth={2.2} />
+            <span>เพิ่มทีมงาน / ฟรีแลนซ์</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 @md:grid-cols-2 @xl:grid-cols-3 gap-4">
-        {DEPARTMENT_KEYS.filter((key) => departments.has(key)).map((key) => {
-          const { label, color } = DEPARTMENTS[key];
+        {getDepartments(data).filter(({ id }) => departments.has(id)).map(({ id, label, color }) => {
+          const custom = data.departments.find((department) => department.id === id);
           const members = staff.filter(
             (person) =>
-              person.dept === key &&
+              person.dept === id &&
               `${person.nickname} ${person.role} ${person.type}`.toLowerCase().includes(query),
           );
           return (
             <div
-              key={key}
+              key={id}
               className="bg-white rounded-2xl border border-sand p-4 @sm:p-5 shadow-sm flex flex-col"
             >
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-cream">
-                <div className="flex items-center gap-2">
-                  <span className={`w-3 h-3 rounded-full ${color}`} />
-                  <h3 className="text-sm font-semibold text-espresso">{label}</h3>
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-cream">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-3 h-3 shrink-0 rounded-full ${color}`} />
+                  <h3 className="text-sm font-semibold text-espresso [overflow-wrap:anywhere]">
+                    {label}
+                  </h3>
+                  {custom && (
+                    <button
+                      type="button"
+                      aria-label={`แก้ไขแผนก ${label}`}
+                      onClick={() => onEditDepartment(custom)}
+                      className={`shrink-0 ${LABEL_ACTION}`}
+                    >
+                      แก้ไข
+                    </button>
+                  )}
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-ivory border border-sand text-taupe">
+                <span className="shrink-0 text-xs px-2 py-0.5 rounded-full bg-ivory border border-sand text-taupe">
                   {`${members.length} คน`}
                 </span>
               </div>

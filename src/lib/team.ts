@@ -1,4 +1,50 @@
-import type { Job, Leave, TeamData } from "@/data/team";
+import {
+  BUILT_IN_DEPARTMENTS,
+  BUILT_IN_JOB_TYPES,
+  LABEL_COLORS,
+  type Department,
+  type Job,
+  type JobType,
+  type Leave,
+  type TeamData,
+} from "@/data/team";
+
+/** The built-in departments, then those added by the team. */
+export const getDepartments = ({ departments }: Pick<TeamData, "departments">): Department[] => [
+  ...BUILT_IN_DEPARTMENTS,
+  ...departments.map(({ id, name, color }) => ({
+    id,
+    label: name,
+    short: name,
+    color: LABEL_COLORS[color].dot,
+    soft: LABEL_COLORS[color].soft,
+  })),
+];
+
+/** The built-in job types, then those added by the team. */
+export const getJobTypes = ({ jobTypes }: Pick<TeamData, "jobTypes">): JobType[] => [
+  ...BUILT_IN_JOB_TYPES,
+  ...jobTypes.map(({ id, name, color }) => ({
+    id,
+    label: name,
+    option: name,
+    bar: LABEL_COLORS[color].bar,
+    pill: LABEL_COLORS[color].soft,
+    dot: LABEL_COLORS[color].dot,
+  })),
+];
+
+/** Returns a lookup that falls back to the last built-in entry for an unknown id. */
+function lookup<T extends { id: string }>(items: T[], fallback: T) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return (id: string) => byId.get(id) ?? fallback;
+}
+
+export const departmentLookup = (data: Pick<TeamData, "departments">) =>
+  lookup(getDepartments(data), BUILT_IN_DEPARTMENTS[BUILT_IN_DEPARTMENTS.length - 1]);
+
+export const jobTypeLookup = (data: Pick<TeamData, "jobTypes">) =>
+  lookup(getJobTypes(data), BUILT_IN_JOB_TYPES[BUILT_IN_JOB_TYPES.length - 1]);
 
 export interface Conflict {
   date: string;

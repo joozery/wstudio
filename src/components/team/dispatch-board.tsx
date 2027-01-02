@@ -1,15 +1,8 @@
 import { MONTHS_META, YEAR } from "@/data/calendar";
 import { HOLIDAYS_2027 } from "@/data/holidays";
-import {
-  DEPARTMENTS,
-  JOB_TYPES,
-  type Job,
-  type Leave,
-  type Staff,
-  type TeamData,
-} from "@/data/team";
+import type { Job, JobType, Leave, Staff, TeamData } from "@/data/team";
 import { DAY_NAMES_TH, parseDate } from "@/lib/dates";
-import { getFreeStaff } from "@/lib/team";
+import { departmentLookup, getFreeStaff, jobTypeLookup } from "@/lib/team";
 
 interface DispatchBoardProps {
   data: TeamData;
@@ -34,6 +27,8 @@ export function DispatchBoard({
   const jobs = data.jobs.filter((job) => job.date === date);
   const leaves = data.leaves.filter((leave) => leave.date === date);
   const freeStaff = getFreeStaff(data, date);
+  const departmentOf = departmentLookup(data);
+  const jobTypeOf = jobTypeLookup(data);
   const staffById = new Map(data.staff.map((person) => [person.id, person]));
 
   return (
@@ -91,7 +86,10 @@ export function DispatchBoard({
             <JobCard
               key={job.id}
               job={job}
-              team={job.staffIds.flatMap((id) => staffById.get(id) ?? [])}
+              type={jobTypeOf(job.jobType)}
+              team={job.staffIds
+                .flatMap((id) => staffById.get(id) ?? [])
+                .map((person) => ({ person, color: departmentOf(person.dept).soft }))}
               onEdit={() => onEditJob(job)}
             />
           ))}
@@ -118,7 +116,7 @@ export function DispatchBoard({
                 title={`คลิกเพื่อจ่ายงานให้ ${person.nickname}`}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white hover:bg-sageSoft border border-sand hover:border-sage text-xs text-espresso transition-colors"
               >
-                <span className={`w-2 h-2 rounded-full ${DEPARTMENTS[person.dept].color}`} />
+                <span className={`w-2 h-2 rounded-full ${departmentOf(person.dept).color}`} />
                 <span>{person.nickname}</span>
               </button>
             ))}
@@ -157,8 +155,14 @@ export function DispatchBoard({
   );
 }
 
-function JobCard({ job, team, onEdit }: { job: Job; team: Staff[]; onEdit: () => void }) {
-  const { label, pill } = JOB_TYPES[job.jobType];
+interface JobCardProps {
+  job: Job;
+  type: JobType;
+  team: { person: Staff; color: string }[];
+  onEdit: () => void;
+}
+
+function JobCard({ job, type: { label, pill }, team, onEdit }: JobCardProps) {
   return (
     <button
       type="button"
@@ -176,10 +180,10 @@ function JobCard({ job, team, onEdit }: { job: Job; team: Staff[]; onEdit: () =>
         <span className="block text-[11px] text-taupe mt-0.5">{`สถานที่: ${job.location}`}</span>
       )}
       <span className="flex flex-wrap gap-1 mt-2">
-        {team.map((person) => (
+        {team.map(({ person, color }) => (
           <span
             key={person.id}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${DEPARTMENTS[person.dept].soft}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${color}`}
           >
             {person.nickname}
           </span>

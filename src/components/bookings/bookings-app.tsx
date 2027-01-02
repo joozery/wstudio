@@ -1,7 +1,4 @@
-"use client";
-
 import { useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   MILESTONE_KEYS,
   type Booking,
@@ -23,20 +20,12 @@ import { CalendarView } from "./calendar-view";
 import { DataDialog } from "./data-dialog";
 import { PackageDialog } from "./package-dialog";
 import { PaymentDialog } from "./payment-dialog";
-import { PipelineView } from "./pipeline-view";
 import { BookingsSheet, PRINT_OPTIONS } from "./print-sheet";
+import { getTabs } from "./tabs";
 
-const TABS = [
-  { view: "calendar", href: "/bookings", label: "ปฏิทินคิวลูกค้า", short: "ปฏิทินคิว" },
-  { view: "pipeline", href: "/bookings?view=pipeline", label: "ทะเบียนแพ็กเกจ & ชำระเงิน", short: "ทะเบียน & ชำระเงิน" },
-  { view: "availability", href: "/bookings?view=availability", label: "เช็กวันว่างทั้งปี 2027", short: "เช็กวันว่าง" },
-];
-
-export function BookingsApp() {
+export function BookingsApp({ view }: { view: string }) {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
   const { bookings, packages, dailyShootQuota: quota } = data;
-  const viewParam = useSearchParams().get("view");
-  const view = TABS.find((tab) => tab.view === viewParam)?.view ?? "calendar";
   const showToast = useToast();
   const attempt = useAttempt();
   const [selectedDate, setSelectedDate] = useState(toDateStr(0, 9));
@@ -190,7 +179,7 @@ export function BookingsApp() {
         title="จองแพ็กเกจ"
         badge="CLIENT BOOKINGS · 2027 (พ.ศ. 2570)"
         description="ระบบปฏิทินบริหารการจองแพ็กเกจลูกค้า คิวถ่ายพรีเวดดิ้ง/สตูดิโอ ฟิตติ้ง ส่งงาน และติดตามยอดมัดจำ"
-        tabs={TABS.map((tab) => ({ ...tab, active: tab.view === view }))}
+        tabs={getTabs(view)}
         addLabel="รับจองแพ็กเกจใหม่"
         onAdd={openNewBooking}
         action={{
@@ -225,16 +214,6 @@ export function BookingsApp() {
               onEdit={setDraft}
               onPay={(booking) => setPaymentId(booking.id)}
               onOpenPackage={setPackageId}
-            />
-          )}
-          {view === "pipeline" && (
-            <PipelineView
-              data={data}
-              onOpenDate={openDate}
-              onEdit={setDraft}
-              onPay={(booking) => setPaymentId(booking.id)}
-              onManagePackages={() => setPackageId("new")}
-              onExportCsv={exportCsv}
             />
           )}
           {view === "availability" && (

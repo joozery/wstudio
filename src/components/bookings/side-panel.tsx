@@ -8,6 +8,7 @@ import { MONTHS_META, YEAR } from "@/data/calendar";
 import { HOLIDAYS_2027 } from "@/data/holidays";
 import {
   formatBaht,
+  MILESTONE_DATES,
   getPackageLabel,
   getPayment,
   getQuotaLevel,
@@ -195,6 +196,39 @@ function MilestoneCard({ milestone, packageName, onEdit, onPay }: MilestoneCardP
             แก้ไข
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+interface UndatedBookingsProps {
+  bookings: Booking[];
+  onEdit: (booking: Booking) => void;
+}
+
+/** Bookings without any date, which no day of the calendar can show. */
+export function UndatedBookings({ bookings, onEdit }: UndatedBookingsProps) {
+  const undated = bookings.filter((booking) =>
+    Object.values(MILESTONE_DATES).every((field) => !booking[field]),
+  );
+  if (undated.length === 0) return null;
+  return (
+    <div className="bg-white rounded-2xl border border-sand p-4 shadow-sm">
+      <h4 className="text-xs font-semibold text-goldDark mb-2">
+        {`ลูกค้าที่ยังไม่ระบุวัน (${undated.length})`}
+      </h4>
+      <div className="space-y-1.5">
+        {undated.map((booking) => (
+          <button
+            key={booking.id}
+            type="button"
+            onClick={() => onEdit(booking)}
+            className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-ivory border border-sand hover:border-champagne text-xs"
+          >
+            <span className="font-medium text-espresso truncate">{booking.coupleName}</span>
+            <span className="shrink-0 text-[10px] text-taupe">{booking.bookingCode}</span>
+          </button>
+        ))}
       </div>
     </div>
   );

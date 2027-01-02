@@ -1,27 +1,21 @@
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { Dialog } from "radix-ui";
-import {
-  DEPARTMENTS,
-  DEPARTMENT_KEYS,
-  STAFF_TYPES,
-  type DepartmentKey,
-  type Staff,
-} from "@/data/team";
+import { STAFF_TYPES, type Department, type Staff } from "@/data/team";
 import type { Draft } from "@/lib/team-store";
 import { FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { LABEL_ACTION } from "./label-dialog";
 
-const DEPARTMENT_OPTIONS = DEPARTMENT_KEYS.map((key) => ({
-  value: key,
-  label: DEPARTMENTS[key].label,
-}));
 const SELECT = "w-full h-[45px] px-3 text-sm";
 
 interface StaffFormProps {
+  departments: Department[];
   /** Resolves once saved, or once the failure has been reported. */
   onSave: (staff: Draft<Staff>) => Promise<void>;
   onDelete: (id: string) => void;
+  /** `onAdded` gets the id of the new department. */
+  onAddDepartment: (onAdded: (id: string) => void) => void;
 }
 
 interface StaffDialogProps extends StaffFormProps {
@@ -49,9 +43,12 @@ export function StaffDialog({ draft, onClose, ...form }: StaffDialogProps) {
 function StaffForm({
   draft,
   nicknameRef,
+  departments,
   onSave,
   onDelete,
+  onAddDepartment,
 }: StaffFormProps & { draft: Draft<Staff>; nicknameRef: RefObject<HTMLInputElement | null> }) {
+  const [dept, setDept] = useState(draft.dept);
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -64,7 +61,7 @@ function StaffForm({
       id: draft.id,
       nickname: value("nickname"),
       role: value("role"),
-      dept: value("dept") as DepartmentKey,
+      dept: dept,
       type: value("type") as Staff["type"],
       phone: value("phone"),
     });
@@ -118,14 +115,23 @@ function StaffForm({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="staff-dept" className={FORM_LABEL}>
-            แผนก
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="staff-dept" className={FORM_LABEL}>
+              แผนก
+            </label>
+            <button
+              type="button"
+              onClick={() => onAddDepartment(setDept)}
+              className={`mb-1 ${LABEL_ACTION}`}
+            >
+              + เพิ่มแผนก
+            </button>
+          </div>
           <Select
             id="staff-dept"
-            name="dept"
-            defaultValue={draft.dept}
-            options={DEPARTMENT_OPTIONS}
+            value={dept}
+            onValueChange={setDept}
+            options={departments.map(({ id, label }) => ({ value: id, label }))}
             className={SELECT}
           />
         </div>

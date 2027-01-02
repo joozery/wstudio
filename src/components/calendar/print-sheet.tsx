@@ -6,6 +6,7 @@ import {
   type CalendarEvent,
 } from "@/data/calendar";
 import { getPlan, monthPlanId, quarterPlanId } from "@/data/plans";
+import type { CalendarJob } from "@/lib/calendar-jobs";
 import { getHolidays, getMonthChecks, type CalendarData } from "@/lib/calendar-store";
 import { monthPrefix } from "@/lib/dates";
 import {
@@ -54,13 +55,26 @@ const eventsOf = (data: CalendarData, month: number) =>
 
 const countDone = (checks: boolean[]) => `${checks.filter(Boolean).length}/${checks.length}`;
 
-export function CalendarSheet({ data, option }: { data: CalendarData; option: string }) {
-  if (option === "year") return <YearSheet data={data} />;
-  if (option === "roadmap") return <RoadmapSheet data={data} />;
-  return <MonthSheet data={data} month={Number(option)} />;
+interface CalendarSheetProps {
+  data: CalendarData;
+  /** Team jobs, shown by name in the month's grid. */
+  jobs: CalendarJob[];
+  option: string;
 }
 
-function MonthSheet({ data, month }: { data: CalendarData; month: number }) {
+export function CalendarSheet({ data, jobs, option }: CalendarSheetProps) {
+  if (option === "year") return <YearSheet data={data} />;
+  if (option === "roadmap") return <RoadmapSheet data={data} />;
+  return <MonthSheet data={data} jobs={jobs} month={Number(option)} />;
+}
+
+interface MonthSheetProps {
+  data: CalendarData;
+  jobs: CalendarJob[];
+  month: number;
+}
+
+function MonthSheet({ data, jobs, month }: MonthSheetProps) {
   const events = eventsOf(data, month);
   const checks = getMonthChecks(data.checklists, month);
   const meta = MONTHS_META[month];
@@ -77,11 +91,14 @@ function MonthSheet({ data, month }: { data: CalendarData; month: number }) {
       <PrintMonth
         month={month}
         renderDay={(date) =>
-          events
-            .filter((ev) => ev.date === date)
-            .map((ev) => (
-              <DayItem key={ev.id} className={CATEGORIES[ev.category].pill}>
-                {ev.title}
+          [
+            ...jobs,
+            ...events.map((ev) => ({ ...ev, pill: CATEGORIES[ev.category].pill })),
+          ]
+            .filter((item) => item.date === date)
+            .map(({ id, title, pill }) => (
+              <DayItem key={id} className={pill}>
+                {title}
               </DayItem>
             ))
         }

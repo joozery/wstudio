@@ -3,15 +3,9 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  DEPARTMENT_KEYS,
-  type DepartmentKey,
-  type Job,
-  type Leave,
-  type Staff,
-} from "@/data/team";
+import type { Job, Leave, Staff } from "@/data/team";
 import { parseDate, toDateStr } from "@/lib/dates";
-import { getConflicts } from "@/lib/team";
+import { getConflicts, getDepartments } from "@/lib/team";
 import * as store from "@/lib/team-store";
 import { PrintDialog } from "@/components/print/print-dialog";
 import { ActionRow, ImportRow, ResetRow } from "@/components/studio/data-rows";
@@ -22,6 +16,7 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { useAttempt } from "@/components/ui/use-attempt";
 import { JobDialog } from "./job-dialog";
+import { LABEL_TEXT, LabelDialog, type LabelDraft } from "./label-dialog";
 import { LeaveDialog } from "./leave-dialog";
 import { MatrixView } from "./matrix-view";
 import { MonthView } from "./month-view";
@@ -45,12 +40,12 @@ export function TeamApp() {
   const [selectedDate, setSelectedDate] = useState(toDateStr(0, 9));
   const [period, setPeriod] = useState<Period>("first");
   const [search, setSearch] = useState("");
-  const [departments, setDepartments] = useState<ReadonlySet<DepartmentKey>>(
-    () => new Set(DEPARTMENT_KEYS),
-  );
+  // The hidden ones, so that a department added later shows up by itself.
+  const [hiddenDepartments, setHiddenDepartments] = useState<ReadonlySet<string>>(new Set());
   const [jobDraft, setJobDraft] = useState<store.Draft<Job> | null>(null);
   const [leaveDraft, setLeaveDraft] = useState<store.Draft<Leave> | null>(null);
   const [staffDraft, setStaffDraft] = useState<store.Draft<Staff> | null>(null);
+  const [labelDraft, setLabelDraft] = useState<LabelDraft | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -58,6 +53,15 @@ export function TeamApp() {
   const { month } = parseDate(selectedDate);
   const query = search.trim().toLowerCase();
   const conflicts = getConflicts(data);
+  const allDepartments = getDepartments(data);
+  const departments = new Set(
+    allDepartments.map(({ id }) => id).filter((id) => !hiddenDepartments.has(id)),
+  );
+
+  const showDepartments = (shown: ReadonlySet<string>) =>
+    setHiddenDepartments(
+      new Set(allDepartments.map(({ id }) => id).filter((id) => !shown.has(id))),
+    );
 
   function changeMonth(next: number) {
     if (next !== month) setSelectedDate(toDateStr(next, 1));
@@ -160,6 +164,35 @@ export function TeamApp() {
     });
   }
 
+  async function handleSaveLabel({ kind, id, onAdded }: LabelDraft, name: string) {
+    const { noun, existing } = LABEL_TEXT[kind];
+    const taken = existing(data).some(
+      (label) => label.id !== id && label.label.toLowerCase() === name.toLowerCase(),
+    );
+    if (taken) return showToast(`มี${noun} "${name}" อยู่แล้ว`);
+    const saved = await attempt(async () => {
+      const label = await store.saveLabel(kind, { id, name });
+      onAdded?.(label.id);
+    });
+    if (!saved) return;
+    setLabelDraft(null);
+    showToast(id ? `เปลี่ยนชื่อ${noun}เรียบร้อยแล้ว` : `เพิ่ม${noun} "${name}" เรียบร้อยแล้ว`);
+  }
+
+  function handleDeleteLabel({ kind, id, name }: LabelDraft) {
+    if (!id) return;
+    const { noun } = LABEL_TEXT[kind];
+    setConfirm({
+      title: `ยืนยันการลบ${noun}`,
+      message: `ต้องการลบ${noun} "${name}" ใช่หรือไม่?`,
+      onConfirm: async () => {
+        if (!(await attempt(() => store.deleteLabel(kind, id)))) return;
+        setLabelDraft(null);
+        showToast(`ลบ${noun}เรียบร้อยแล้ว`);
+      },
+    });
+  }
+
   function handleExport() {
     store.exportJson();
     setDataOpen(false);
@@ -181,7 +214,7 @@ export function TeamApp() {
     setConfirm({
       title: "รีเซ็ตเป็นข้อมูลตัวอย่างเริ่มต้น 2027",
       message:
-        "ข้อมูลทีมงาน คิวงาน และวันลาที่คุณแก้ไขไว้จะถูกล้างและแทนที่ด้วยข้อมูลเริ่มต้น คุณต้องการดำเนินการต่อหรือไม่?",
+        "ข้อมูลทีมงาน คิวงาน วันลา รวมถึงแผนกและประเภทงานที่คุณเพิ่มหรือแก้ไขไว้จะถูกล้างและแทนที่ด้วยข้อมูลเริ่มต้น คุณต้องการดำเนินการต่อหรือไม่?",
       onConfirm: async () => {
         if (await attempt(store.resetData)) {
           showToast("รีเซ็ตข้อมูลกลับเป็นเทมเพลตเริ่มต้นแล้ว");
@@ -232,9 +265,9 @@ export function TeamApp() {
           onPeriodChange={setPeriod}
           search={search}
           onSearchChange={setSearch}
-          staff={data.staff}
+          data={data}
           departments={departments}
-          onDepartmentsChange={setDepartments}
+          onDepartmentsChange={showDepartments}
         />
         <main className="flex-1 max-w-[1520px] w-full mx-auto px-4 @sm:px-6 py-5">
           {view === "matrix" && (
@@ -274,6 +307,8 @@ export function TeamApp() {
               onOpenDate={openMonthView}
               onAddStaff={openNewStaff}
               onEditStaff={setStaffDraft}
+              onAddDepartment={() => setLabelDraft({ kind: "departments", name: "" })}
+              onEditDepartment={(label) => setLabelDraft({ kind: "departments", ...label })}
             />
           )}
         </main>
@@ -285,6 +320,8 @@ export function TeamApp() {
         onClose={() => setJobDraft(null)}
         onSave={handleSaveJob}
         onDelete={handleDeleteJob}
+        onAddJobType={(onAdded) => setLabelDraft({ kind: "jobTypes", name: "", onAdded })}
+        onEditJobType={(label) => setLabelDraft({ kind: "jobTypes", ...label })}
       />
       <LeaveDialog
         draft={leaveDraft}
@@ -295,9 +332,17 @@ export function TeamApp() {
       />
       <StaffDialog
         draft={staffDraft}
+        departments={allDepartments}
         onClose={() => setStaffDraft(null)}
         onSave={handleSaveStaff}
         onDelete={handleDeleteStaff}
+        onAddDepartment={(onAdded) => setLabelDraft({ kind: "departments", name: "", onAdded })}
+      />
+      <LabelDialog
+        draft={labelDraft}
+        onClose={() => setLabelDraft(null)}
+        onSave={handleSaveLabel}
+        onDelete={handleDeleteLabel}
       />
       <Modal
         studio
@@ -309,7 +354,7 @@ export function TeamApp() {
         <div className="p-5 space-y-3 overflow-y-auto">
           <ActionRow
             title="ส่งออกไฟล์สำรอง (.JSON)"
-            description="บันทึกคิวงาน รายชื่อทีมงาน และวันลาทั้งหมดเก็บไว้"
+            description="บันทึกคิวงาน รายชื่อทีมงาน แผนก ประเภทงาน และวันลาทั้งหมดเก็บไว้"
             tag="Export"
             tagClass="text-goldDark bg-cream"
             onClick={handleExport}

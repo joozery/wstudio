@@ -15,16 +15,28 @@ import {
   type CalendarEvent,
 } from "@/data/calendar";
 import {
-  DEPARTMENT_KEYS,
+  BUILT_IN_DEPARTMENTS,
+  BUILT_IN_JOB_TYPES,
   JOB_STATUSES,
-  JOB_TYPE_OPTIONS,
+  LABEL_COLOR_KEYS,
   LEAVE_TYPES,
   STAFF_TYPES,
+  type CustomLabel,
   type Job,
   type Leave,
   type Staff,
 } from "@/data/team";
 import { PLAN_IDS, type Plans } from "@/data/plans";
+import {
+  COMMISSION_BASES,
+  DEFAULT_SALES_SETTINGS,
+  MAX_RATE,
+  PAYOUT_STATUSES,
+  SALES_CHANNELS,
+  type Deal,
+  type Salesperson,
+  type SalesSettings,
+} from "@/data/sales";
 import { MIN_PASSWORD_LENGTH } from "@/lib/admins";
 import type { Checklists } from "@/lib/calendar-store";
 
@@ -151,11 +163,54 @@ export const bookingSchema = z.object({
   note: longText,
 }) satisfies z.ZodType<Booking>;
 
+const rate = z.number().min(0).max(MAX_RATE, `เรทคอมฯ ใส่ได้ไม่เกิน ${MAX_RATE}%`);
+
+export const salespersonSchema = z.object({
+  id,
+  name: title,
+  role: shortText,
+  monthlyTarget: money,
+  baseRate: rate,
+  targetBonus: money,
+  theme: z.enum(PACKAGE_THEME_KEYS),
+}) satisfies z.ZodType<Salesperson>;
+
+export const dealSchema = z.object({
+  id,
+  code: title,
+  date,
+  spId: id,
+  couple: title,
+  pkg: shortText,
+  channel: z.enum(valuesOf(SALES_CHANNELS)),
+  dealValue: money,
+  paidAmount: money,
+  rate,
+  payoutStatus: z.enum(valuesOf(PAYOUT_STATUSES)),
+  note: longText,
+}) satisfies z.ZodType<Deal>;
+
+export const salesSettingsSchema = z.object({
+  commBasis: z.enum(COMMISSION_BASES),
+  cutoffDay: z.number().int().min(1).max(31),
+}) satisfies z.ZodType<SalesSettings>;
+
+/** The prefix keeps ids from overlapping with the built-in ones. */
+const labelSchema = (idPrefix: string) =>
+  z.object({
+    id: id.startsWith(idPrefix),
+    name: z.string().trim().min(1, "กรุณากรอกชื่อ").max(60, "ชื่อยาวได้ไม่เกิน 60 ตัวอักษร"),
+    color: z.enum(LABEL_COLOR_KEYS),
+  }) satisfies z.ZodType<CustomLabel>;
+
+export const departmentSchema = labelSchema("dept-");
+export const jobTypeSchema = labelSchema("type-");
+
 export const staffSchema = z.object({
   id,
   nickname: title,
   role: title,
-  dept: z.enum(DEPARTMENT_KEYS),
+  dept: id,
   type: z.enum(valuesOf(STAFF_TYPES)),
   phone: shortText,
 }) satisfies z.ZodType<Staff>;
@@ -165,7 +220,7 @@ export const jobSchema = z.object({
   date,
   time: shortText,
   title,
-  jobType: z.enum(valuesOf(JOB_TYPE_OPTIONS)),
+  jobType: id,
   status: z.enum(valuesOf(JOB_STATUSES)),
   location: shortText,
   staffIds: z.array(id).max(200),
@@ -218,7 +273,7 @@ const importedStaffSchema = staffSchema.extend({
 
 const importedJobSchema = jobSchema.extend({
   time: optionalText,
-  jobType: z.enum(valuesOf(JOB_TYPE_OPTIONS)).catch("studio"),
+  jobType: id.catch("studio"),
   status: z.enum(valuesOf(JOB_STATUSES)).catch("คอนเฟิร์มแล้ว"),
   location: optionalText,
   staffIds: z.array(id).max(200).catch([]),
@@ -230,7 +285,30 @@ const importedLeaveSchema = leaveSchema.extend({
   note: optionalText,
 });
 
+const importedSalespersonSchema = salespersonSchema.extend({
+  role: optionalText,
+  monthlyTarget: looseMoney,
+  targetBonus: looseMoney,
+  theme: z.enum(PACKAGE_THEME_KEYS).catch("gold"),
+});
+
+// The amounts and the rate stay strict: a guess there would pay out the wrong commission.
+const importedDealSchema = dealSchema.extend({
+  code: optionalText,
+  pkg: optionalText,
+  channel: z.enum(valuesOf(SALES_CHANNELS)).catch("LINE OA"),
+  payoutStatus: z.enum(valuesOf(PAYOUT_STATUSES)).catch("รอตัดรอบ"),
+  note: optionalText,
+});
+
 const items = z.array(z.unknown()).max(10000);
+
+export const salesImportSchema = z.object({
+  commBasis: z.enum(COMMISSION_BASES).catch(DEFAULT_SALES_SETTINGS.commBasis),
+  cutoffDay: z.coerce.number().int().min(1).max(31).catch(DEFAULT_SALES_SETTINGS.cutoffDay),
+  salespeople: items,
+  deals: items,
+});
 
 export const bookingImportSchema = z.object({
   dailyShootQuota: z.coerce.number().int().min(1).max(MAX_QUOTA).optional().catch(undefined),
@@ -242,6 +320,8 @@ export const teamImportSchema = z.object({
   staff: items,
   jobs: items,
   leaves: items.catch([]),
+  departments: items.optional().catch(undefined),
+  jobTypes: items.optional().catch(undefined),
 });
 
 /** Keeps the items that fit the schema; of several with the same id, the last one. */
@@ -260,9 +340,39 @@ export const parseImportedPackages = (input: unknown[]): BookingPackage[] =>
   parseItems(importedPackageSchema, input);
 export const parseImportedBookings = (input: unknown[]): Booking[] =>
   parseItems(importedBookingSchema, input);
-export const parseImportedStaff = (input: unknown[]): Staff[] =>
-  parseItems(importedStaffSchema, input);
-export const parseImportedJobs = (input: unknown[]): Job[] => parseItems(importedJobSchema, input);
+export const parseImportedSalespeople = (input: unknown[]): Salesperson[] =>
+  parseItems(importedSalespersonSchema, input);
+
+/** Deals without a rate of their own get the usual rate of their salesperson. */
+export const parseImportedDeals = (input: unknown[], salespeople: Salesperson[]): Deal[] =>
+  parseItems(
+    importedDealSchema,
+    input.map((item) => {
+      const deal = item as Partial<Deal> | null;
+      if (!deal || typeof deal !== "object" || deal.rate != null) return item;
+      return { ...deal, rate: salespeople.find((person) => person.id === deal.spId)?.baseRate };
+    }),
+  );
+
+export const parseImportedDepartments = (input: unknown[]): CustomLabel[] =>
+  parseItems(departmentSchema, input);
+export const parseImportedJobTypes = (input: unknown[]): CustomLabel[] =>
+  parseItems(jobTypeSchema, input);
+
+const idsOf = (...lists: { id: string }[][]) => new Set(lists.flat().map((item) => item.id));
+
+/** Leaves out people whose department is neither built in nor among `departments`. */
+export function parseImportedStaff(input: unknown[], departments: CustomLabel[]): Staff[] {
+  const known = idsOf(BUILT_IN_DEPARTMENTS, departments);
+  return parseItems(importedStaffSchema, input).filter((person) => known.has(person.dept));
+}
+
+export function parseImportedJobs(input: unknown[], jobTypes: CustomLabel[]): Job[] {
+  const known = idsOf(BUILT_IN_JOB_TYPES, jobTypes);
+  return parseItems(importedJobSchema, input).map((job) =>
+    known.has(job.jobType) ? job : { ...job, jobType: "studio" },
+  );
+}
 export const parseImportedLeaves = (input: unknown[]): Leave[] =>
   parseItems(importedLeaveSchema, input);
 

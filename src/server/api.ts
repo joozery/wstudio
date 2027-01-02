@@ -8,6 +8,7 @@ import { authRoutes, requireAdmin } from "./routes/auth";
 import { bookingRoutes } from "./routes/bookings";
 import { calendarRoutes } from "./routes/calendar";
 import type { AppEnv } from "./routes/http";
+import { salesRoutes } from "./routes/sales";
 import { teamRoutes } from "./routes/team";
 
 export const api = new Hono<AppEnv>().basePath("/api");
@@ -20,6 +21,7 @@ api.use(requireAdmin);
 api.route("/", adminRoutes);
 api.route("/", calendarRoutes);
 api.route("/", bookingRoutes);
+api.route("/", salesRoutes);
 api.route("/", teamRoutes);
 
 api.notFound((c) => c.json({ error: "ไม่พบข้อมูล" }, 404));

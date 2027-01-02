@@ -1,15 +1,15 @@
-import {
-  DEPARTMENT_KEYS,
-  DEPARTMENTS,
-  JOB_TYPES,
-  type Job,
-  type Leave,
-  type Staff,
-  type TeamData,
-} from "@/data/team";
+import type { Job, Leave, Staff, TeamData } from "@/data/team";
 import { HOLIDAYS_2027 } from "@/data/holidays";
 import { DAY_SHORT_TH, daysInMonth, monthPrefix, parseDate, toDateStr } from "@/lib/dates";
-import { cellKey, getConflicts, groupByCell, isConflict } from "@/lib/team";
+import {
+  cellKey,
+  departmentLookup,
+  getConflicts,
+  getDepartments,
+  groupByCell,
+  isConflict,
+  jobTypeLookup,
+} from "@/lib/team";
 import {
   byDate,
   MONTH_PRINT_OPTIONS,
@@ -32,12 +32,15 @@ export function TeamSheet({ data, option }: { data: TeamData; option: string }) 
   return <MonthSheet data={data} month={Number(option)} />;
 }
 
-const sortStaff = (staff: Staff[]) =>
-  DEPARTMENT_KEYS.flatMap((dept) => staff.filter((person) => person.dept === dept));
+const sortStaff = (data: TeamData) =>
+  getDepartments(data).flatMap(({ id }) => data.staff.filter((person) => person.dept === id));
 
 const nameOf = (staff: Staff[], id: string) => staff.find((person) => person.id === id)?.nickname;
 
-function JobTable({ jobs, staff }: { jobs: Job[]; staff: Staff[] }) {
+/** Shows `jobs`; `data` is for looking up names. */
+function JobTable({ jobs, data }: { jobs: Job[]; data: TeamData }) {
+  const { staff } = data;
+  const jobTypeOf = jobTypeLookup(data);
   const columns: Column<Job>[] = [
     { head: "#", width: "4%", cell: (_, index) => index + 1 },
     { head: "วันที่", width: "10%", cell: (job) => printDate(job.date) },
@@ -49,7 +52,7 @@ function JobTable({ jobs, staff }: { jobs: Job[]; staff: Staff[] }) {
         <>
           <b className="font-semibold">{job.title}</b>
           <div>
-            <Pill className={JOB_TYPES[job.jobType].pill}>{JOB_TYPES[job.jobType].label}</Pill>
+            <Pill className={jobTypeOf(job.jobType).pill}>{jobTypeOf(job.jobType).label}</Pill>
           </div>
         </>
       ),
@@ -103,7 +106,7 @@ function MonthSheet({ data, month }: { data: TeamData; month: number }) {
   const inMonth = (item: { date: string }) => item.date.startsWith(monthPrefix(month));
   const jobs = data.jobs.filter(inMonth).sort(byDate);
   const leaves = data.leaves.filter(inMonth).sort(byDate);
-  const monthData = { staff: data.staff, jobs, leaves };
+  const monthData = { ...data, jobs, leaves };
   return (
     <Sheet
       title={`ตารางคิวทีมงาน ${monthTitle(month)}`}
@@ -118,7 +121,7 @@ function MonthSheet({ data, month }: { data: TeamData; month: number }) {
       <Matrix data={monthData} month={month} />
       <ConflictSection data={monthData} />
       <Section title="รายละเอียดคิวงาน">
-        <JobTable jobs={jobs} staff={data.staff} />
+        <JobTable jobs={jobs} data={data} />
       </Section>
       <Section title="วันลา / วันหยุดทีมงาน">
         <LeaveTable leaves={leaves} staff={data.staff} />
@@ -130,6 +133,8 @@ function MonthSheet({ data, month }: { data: TeamData; month: number }) {
 /** Everyone's whole month on one page. `data` holds only that month, in the order of the list. */
 function Matrix({ data, month }: { data: TeamData; month: number }) {
   const cells = groupByCell(data);
+  const departmentOf = departmentLookup(data);
+  const jobTypeOf = jobTypeLookup(data);
   const numbers = new Map(data.jobs.map((job, index) => [job.id, index + 1]));
   const dates = Array.from({ length: daysInMonth(month) }, (_, i) => toDateStr(month, i + 1));
   return (
@@ -153,11 +158,11 @@ function Matrix({ data, month }: { data: TeamData; month: number }) {
         </tr>
       </thead>
       <tbody>
-        {sortStaff(data.staff).map((person) => (
+        {sortStaff(data).map((person) => (
           <tr key={person.id}>
             <td className="border border-sand px-2 py-1 text-left">
               <b className="font-semibold">{person.nickname}</b>
-              <span className="block text-[9px] text-taupe">{DEPARTMENTS[person.dept].short}</span>
+              <span className="block text-[9px] text-taupe">{departmentOf(person.dept).short}</span>
             </td>
             {dates.map((date) => {
               const cell = cells.get(cellKey(date, person.id));
@@ -170,7 +175,7 @@ function Matrix({ data, month }: { data: TeamData; month: number }) {
                   {cell?.jobs.map((job) => (
                     <b
                       key={job.id}
-                      className={`block rounded-sm text-[10px] ${JOB_TYPES[job.jobType].bar}`}
+                      className={`block rounded-sm text-[10px] ${jobTypeOf(job.jobType).bar}`}
                     >
                       {numbers.get(job.id)}
                     </b>
@@ -193,6 +198,7 @@ function Matrix({ data, month }: { data: TeamData; month: number }) {
 function RosterSheet({ data }: { data: TeamData }) {
   const jobs = data.jobs.toSorted(byDate);
   const leaves = data.leaves.toSorted(byDate);
+  const departmentOf = departmentLookup(data);
   const columns: Column<Staff>[] = [
     {
       head: "ชื่อ",
@@ -203,7 +209,7 @@ function RosterSheet({ data }: { data: TeamData }) {
     {
       head: "แผนก",
       width: "20%",
-      cell: ({ dept }) => <Pill className={DEPARTMENTS[dept].soft}>{DEPARTMENTS[dept].label}</Pill>,
+      cell: ({ dept }) => <Pill className={departmentOf(dept).soft}>{departmentOf(dept).label}</Pill>,
     },
     { head: "ประเภท", width: "10%", cell: (person) => person.type },
     { head: "เบอร์โทร", width: "12%", cell: (person) => person.phone },
@@ -228,11 +234,11 @@ function RosterSheet({ data }: { data: TeamData }) {
       ]}
     >
       <Section title="รายชื่อทีมงาน">
-        <Table columns={columns} rows={sortStaff(data.staff)} empty="ยังไม่มีรายชื่อทีมงาน" />
+        <Table columns={columns} rows={sortStaff(data)} empty="ยังไม่มีรายชื่อทีมงาน" />
       </Section>
       <ConflictSection data={data} />
       <Section title="คิวงานทั้งปี">
-        <JobTable jobs={jobs} staff={data.staff} />
+        <JobTable jobs={jobs} data={data} />
       </Section>
       <Section title="วันลา / วันหยุดทั้งปี">
         <LeaveTable leaves={leaves} staff={data.staff} />

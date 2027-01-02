@@ -1,9 +1,22 @@
 import { YEAR } from "@/data/calendar";
-import type { Job, Leave, Staff, TeamData } from "@/data/team";
+import {
+  LABEL_COLOR_KEYS,
+  type CustomLabel,
+  type Job,
+  type Leave,
+  type Staff,
+  type TeamData,
+} from "@/data/team";
 import { downloadJson, parseBackup } from "./files";
 import { createRemoteStore, removeById, upsertById } from "./remote-store";
 
-const store = createRemoteStore<TeamData>("/team-data", { staff: [], jobs: [], leaves: [] });
+const store = createRemoteStore<TeamData>("/team-data", {
+  staff: [],
+  jobs: [],
+  leaves: [],
+  departments: [],
+  jobTypes: [],
+});
 const { update, write } = store;
 
 export const { subscribe, getSnapshot, getServerSnapshot, retry } = store;
@@ -50,12 +63,39 @@ export async function deleteStaff(id: string) {
   }));
 }
 
+/** The lists of names the team can add to. */
+export type LabelKind = "departments" | "jobTypes";
+
+const LABELS = {
+  departments: { path: "/departments", idPrefix: "dept" },
+  jobTypes: { path: "/job-types", idPrefix: "type" },
+};
+
+/** Saves a department or job type; a new one gets the color used least so far. */
+export async function saveLabel(kind: LabelKind, { id, name }: { id?: string; name: string }) {
+  const labels = getSnapshot()[kind];
+  const uses = (color: string) => labels.filter((label) => label.color === color).length;
+  const color =
+    labels.find((label) => label.id === id)?.color ??
+    LABEL_COLOR_KEYS.reduce((best, key) => (uses(key) < uses(best) ? key : best));
+  const { path, idPrefix } = LABELS[kind];
+  const saved = await save<CustomLabel>(path, idPrefix, { id, name, color });
+  update((data) => ({ [kind]: upsertById(data[kind], saved) }));
+  return saved;
+}
+
+/** Fails while the department or job type is still in use. */
+export async function deleteLabel(kind: LabelKind, id: string) {
+  await write("DELETE", `${LABELS[kind].path}/${encodeURIComponent(id)}`);
+  update((data) => ({ [kind]: removeById(data[kind], id) }));
+}
+
 export async function resetData() {
   update(await write<TeamData>("PUT", "/team-data/reset", {}));
 }
 
 export async function importData(json: string) {
-  const { staff, jobs, leaves } = parseBackup<TeamData>(
+  const { staff, jobs, leaves, departments, jobTypes } = parseBackup<TeamData>(
     json,
     ["staff", "jobs"],
     "ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์สำรองจากระบบคิวทีมงานนี้",
@@ -64,13 +104,15 @@ export async function importData(json: string) {
     staff,
     jobs,
     leaves,
+    departments,
+    jobTypes,
   });
   update(data);
   return { ...data, skipped };
 }
 
 export function exportJson() {
-  const { staff, jobs, leaves } = getSnapshot();
+  const { staff, jobs, leaves, departments, jobTypes } = getSnapshot();
   downloadJson("W-Studio-Team-Queue-2027.json", {
     studio: "W Studio Wedding — Team Queue",
     year: YEAR,
@@ -78,5 +120,7 @@ export function exportJson() {
     staff,
     jobs,
     leaves,
+    departments,
+    jobTypes,
   });
 }

@@ -1,4 +1,5 @@
 import { CATEGORIES, type CalendarEvent } from "@/data/calendar";
+import type { CalendarJob } from "@/lib/calendar-jobs";
 import { daysInMonth, firstWeekday, toDateStr } from "@/lib/dates";
 
 const WEEKDAYS = [
@@ -18,6 +19,7 @@ interface MonthGridProps {
   month: number;
   selectedDate: string;
   eventsByDate: Map<string, CalendarEvent[]>;
+  jobsByDate: Map<string, CalendarJob[]>;
   onSelectDay: (date: string) => void;
   onEditEvent: (event: CalendarEvent) => void;
 }
@@ -26,6 +28,7 @@ export function MonthGrid({
   month,
   selectedDate,
   eventsByDate,
+  jobsByDate,
   onSelectDay,
   onEditEvent,
 }: MonthGridProps) {
@@ -57,6 +60,7 @@ export function MonthGrid({
               weekday={i % 7}
               selected={date === selectedDate}
               events={eventsByDate.get(date) ?? []}
+              jobs={jobsByDate.get(date) ?? []}
               onSelect={() => onSelectDay(date)}
               onEditEvent={onEditEvent}
             />
@@ -72,13 +76,33 @@ interface DayCellProps {
   weekday: number;
   selected: boolean;
   events: CalendarEvent[];
+  jobs: CalendarJob[];
   onSelect: () => void;
   onEditEvent: (event: CalendarEvent) => void;
 }
 
-function DayCell({ day, weekday, selected, events, onSelect, onEditEvent }: DayCellProps) {
+function DayCell({
+  day,
+  weekday,
+  selected,
+  events,
+  jobs,
+  onSelect,
+  onEditEvent,
+}: DayCellProps) {
   const hasHoliday = events.some((e) => e.category === "holiday");
-  const hiddenCount = events.length - MAX_PILLS;
+  // Jobs come first, so the customers' names stay visible on busy days.
+  const items = [
+    ...jobs.map((job) => ({ ...job, onOpen: onSelect })),
+    ...events.map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      pill: CATEGORIES[ev.category].pill,
+      dot: CATEGORIES[ev.category].dot,
+      onOpen: () => onEditEvent(ev),
+    })),
+  ];
+  const hiddenCount = items.length - MAX_PILLS;
 
   let numberColor = "text-espresso";
   if (selected) numberColor = "bg-espresso text-white";
@@ -107,36 +131,30 @@ function DayCell({ day, weekday, selected, events, onSelect, onEditEvent }: DayC
         )}
       </div>
       <div className="space-y-1 flex-1 overflow-hidden">
-        {events.slice(0, MAX_PILLS).map((ev) => {
-          const cat = CATEGORIES[ev.category];
-          return (
-            <button
-              key={ev.id}
-              type="button"
-              title={ev.title}
-              onClick={(e) => {
-                e.stopPropagation();
-                onEditEvent(ev);
-              }}
-              className={`hidden sm:flex w-full text-left items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] leading-tight border truncate hover:brightness-95 ${cat.pill}`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cat.dot}`} />
-              <span className="truncate font-medium">{ev.title}</span>
-            </button>
-          );
-        })}
+        {items.slice(0, MAX_PILLS).map(({ id, title, pill, dot, onOpen }) => (
+          <button
+            key={id}
+            type="button"
+            title={title}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            className={`hidden sm:flex w-full text-left items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] leading-tight border truncate hover:brightness-95 ${pill}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+            <span className="truncate font-medium">{title}</span>
+          </button>
+        ))}
         {hiddenCount > 0 && (
           <div className="hidden sm:block text-[10px] font-medium text-taupe pl-1">
             {`+ อีก ${hiddenCount} รายการ`}
           </div>
         )}
-        {events.length > 0 && (
+        {items.length > 0 && (
           <div className="flex sm:hidden flex-wrap gap-1 mt-1.5">
-            {events.slice(0, MAX_DOTS).map((ev) => (
-              <span
-                key={ev.id}
-                className={`w-1.5 h-1.5 rounded-full ${CATEGORIES[ev.category].dot}`}
-              />
+            {items.slice(0, MAX_DOTS).map(({ id, dot }) => (
+              <span key={id} className={`w-1.5 h-1.5 rounded-full ${dot}`} />
             ))}
           </div>
         )}
