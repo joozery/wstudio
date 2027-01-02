@@ -15,7 +15,7 @@ import { FORM_FIELD, FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/sty
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { LABEL_ACTION } from "./label-dialog";
+import { LABEL_ACTION } from "@/components/studio/name-dialog";
 
 const SELECT = "w-full h-[45px] px-3.5 text-sm";
 

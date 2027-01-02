@@ -12,14 +12,26 @@ export type CategoryKey =
 
 export type EventStatus = "ยืนยันแล้ว" | "รอคอนเฟิร์ม" | "สำคัญมาก" | "เสร็จสิ้น";
 
+/** How often a repeating event takes place. */
+export type Repeat = "daily" | "weekly" | "biweekly" | "monthly";
+
+/** Shared by the events that were added together as one repeating event. */
+export interface EventSeries {
+  id: string;
+  repeat: Repeat;
+}
+
 export interface CalendarEvent {
   id: string;
   date: string;
   title: string;
-  category: CategoryKey;
+  /** Id of a built-in or added category. */
+  category: string;
   time: string;
   status: EventStatus;
   note: string;
+  /** Missing for events that take place once. */
+  series?: EventSeries;
 }
 
 interface MonthMeta {
@@ -30,7 +42,7 @@ interface MonthMeta {
   focus: string;
 }
 
-interface CategoryConfig {
+export interface CategoryConfig {
   label: string;
   short: string;
   dot: string;
@@ -223,6 +235,16 @@ export const QUARTERLY_ROADMAP = [
 ];
 
 export const CATEGORY_KEYS = Object.keys(CATEGORIES) as CategoryKey[];
+
+export const REPEAT_OPTIONS: { value: Repeat; label: string }[] = [
+  { value: "daily", label: "ทุกวัน" },
+  { value: "weekly", label: "ทุกสัปดาห์" },
+  { value: "biweekly", label: "ทุก 2 สัปดาห์" },
+  { value: "monthly", label: "ทุกเดือน" },
+];
+
+export const repeatLabel = (repeat: Repeat) =>
+  REPEAT_OPTIONS.find(({ value }) => value === repeat)?.label ?? "";
 
 export const STATUS_OPTIONS: { value: EventStatus; label: string }[] = [
   { value: "ยืนยันแล้ว", label: "ยืนยันแล้ว (Confirmed)" },

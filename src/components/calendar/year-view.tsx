@@ -1,11 +1,11 @@
 import {
-  CATEGORIES,
   MONTHS_META,
   type CalendarEvent,
   type CategoryKey,
   type Season,
 } from "@/data/calendar";
 import { getPlan, monthPlanId, type Plans } from "@/data/plans";
+import { categoryLookup, isBuiltInCategory, type Category } from "@/lib/categories";
 import { daysInMonth, firstWeekday, toDateStr } from "@/lib/dates";
 
 const SEASON_BADGE: Record<Season, string> = {
@@ -14,13 +14,25 @@ const SEASON_BADGE: Record<Season, string> = {
   low: "bg-sageSoft",
 };
 
-/** Kinds of work, each marked with a dot; customers' work comes first. */
-const WORK_DOTS: { category: CategoryKey; dot: string }[] = [
+interface WorkDot {
+  category: string;
+  dot: string;
+}
+
+/** Kinds of work, each marked with a dot; customers' work comes first, added categories last. */
+const BUILT_IN_DOTS: (WorkDot & { category: CategoryKey })[] = [
   { category: "wedding", dot: "bg-[#C08A1E]" },
   { category: "prewedding", dot: "bg-[#D6336C]" },
   { category: "fitting", dot: "bg-[#8E44AD]" },
   { category: "marketing", dot: "bg-[#2F7FD1]" },
   { category: "management", dot: "bg-[#2E9E6B]" },
+];
+
+const getWorkDots = (categories: Category[]): WorkDot[] => [
+  ...BUILT_IN_DOTS,
+  ...categories
+    .filter(({ id }) => !isBuiltInCategory(id))
+    .map(({ id, dot }) => ({ category: id, dot })),
 ];
 
 const HOLIDAY_FRAME = "ring-2 ring-inset ring-[#D9534A]";
@@ -30,11 +42,14 @@ type YearItem = Pick<CalendarEvent, "date" | "title" | "category">;
 
 interface YearViewProps {
   items: YearItem[];
+  categories: Category[];
   plans: Plans;
   onOpenDate: (date: string) => void;
 }
 
-export function YearView({ items, plans, onOpenDate }: YearViewProps) {
+export function YearView({ items, categories, plans, onOpenDate }: YearViewProps) {
+  const workDots = getWorkDots(categories);
+  const categoryOf = categoryLookup(categories);
   const itemsByDate = Map.groupBy(items, (item) => item.date);
 
   return (
@@ -50,15 +65,15 @@ export function YearView({ items, plans, onOpenDate }: YearViewProps) {
           </p>
         </div>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-espresso md:max-w-[440px]">
-          {WORK_DOTS.map(({ category, dot }) => (
+          {workDots.map(({ category, dot }) => (
             <li key={category} className="inline-flex items-center gap-1.5">
               <span className={`w-2.5 h-2.5 rounded-full ${dot}`} />
-              {CATEGORIES[category].short}
+              {categoryOf(category).short}
             </li>
           ))}
           <li className="inline-flex items-center gap-1.5">
             <span className={`w-4 h-4 rounded ${HOLIDAY_FRAME}`} />
-            {CATEGORIES.holiday.short}
+            {categoryOf("holiday").short}
           </li>
         </ul>
       </div>
@@ -69,6 +84,7 @@ export function YearView({ items, plans, onOpenDate }: YearViewProps) {
             key={meta.en}
             month={month}
             itemsByDate={itemsByDate}
+            workDots={workDots}
             focus={getPlan(plans, monthPlanId(month)).title}
             onOpenDate={onOpenDate}
           />
@@ -82,10 +98,11 @@ interface MiniMonthProps {
   month: number;
   focus: string;
   itemsByDate: Map<string, YearItem[]>;
+  workDots: WorkDot[];
   onOpenDate: (date: string) => void;
 }
 
-function MiniMonth({ month, focus, itemsByDate, onOpenDate }: MiniMonthProps) {
+function MiniMonth({ month, focus, itemsByDate, workDots, onOpenDate }: MiniMonthProps) {
   const meta = MONTHS_META[month];
   const offset = firstWeekday(month);
   const days = Array.from({ length: daysInMonth(month) }, (_, i) => {
@@ -128,8 +145,8 @@ function MiniMonth({ month, focus, itemsByDate, onOpenDate }: MiniMonthProps) {
           <div key={`blank-${i}`} />
         ))}
         {days.map(({ day, date, items }) => {
-          const has = (key: CategoryKey) => items.some((item) => item.category === key);
-          const dots = WORK_DOTS.filter(({ category }) => has(category));
+          const has = (key: string) => items.some((item) => item.category === key);
+          const dots = workDots.filter(({ category }) => has(category));
           const isHoliday = has("holiday");
           const isSunday = (offset + day - 1) % 7 === 0;
 
@@ -146,7 +163,7 @@ function MiniMonth({ month, focus, itemsByDate, onOpenDate }: MiniMonthProps) {
             >
               {day}
               {dots.length > 0 && (
-                <span className="flex gap-0.5">
+                <span className="flex flex-wrap justify-center gap-0.5">
                   {dots.map(({ category, dot }) => (
                     <span key={category} className={`w-2 h-2 rounded-full ${dot}`} />
                   ))}

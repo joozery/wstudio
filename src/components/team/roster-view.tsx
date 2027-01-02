@@ -3,7 +3,7 @@ import type { CustomLabel, Staff, TeamData } from "@/data/team";
 import { monthPrefix, parseDate } from "@/lib/dates";
 import { getDepartments, type Conflict } from "@/lib/team";
 import { Icon } from "@/components/ui/icons";
-import { LABEL_ACTION } from "./label-dialog";
+import { LABEL_ACTION } from "@/components/studio/name-dialog";
 
 /** The workload bars are full at this many jobs a month, or at the busiest person's count. */
 const FULL_WORKLOAD = 6;

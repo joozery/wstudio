@@ -1,11 +1,5 @@
-import {
-  CATEGORIES,
-  CATEGORY_KEYS,
-  MONTHS_META,
-  YEAR,
-  type CategoryKey,
-  type Season,
-} from "@/data/calendar";
+import { MONTHS_META, YEAR, type Season } from "@/data/calendar";
+import type { Category } from "@/lib/categories";
 import { CHIP_ROW } from "@/components/studio/toolbar";
 import { Icon } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
@@ -31,8 +25,9 @@ interface MonthToolbarProps {
   onMonthChange: (month: number) => void;
   search: string;
   onSearchChange: (value: string) => void;
-  activeCategories: ReadonlySet<CategoryKey>;
-  onToggleCategory: (key: CategoryKey) => void;
+  categories: Category[];
+  hiddenCategories: ReadonlySet<string>;
+  onToggleCategory: (id: string) => void;
   onSelectAllCategories: () => void;
 }
 
@@ -42,13 +37,14 @@ export function MonthToolbar({
   onMonthChange,
   search,
   onSearchChange,
-  activeCategories,
+  categories,
+  hiddenCategories,
   onToggleCategory,
   onSelectAllCategories,
 }: MonthToolbarProps) {
   const meta = MONTHS_META[month];
   const season = SEASON_STYLES[meta.season];
-  const allActive = activeCategories.size === CATEGORY_KEYS.length;
+  const allActive = categories.every(({ id }) => !hiddenCategories.has(id));
 
   return (
     <div className="bg-white rounded-2xl border border-sand p-4 sm:p-5 shadow-sm">
@@ -127,15 +123,14 @@ export function MonthToolbar({
         >
           ทั้งหมด
         </button>
-        {CATEGORY_KEYS.map((key) => {
-          const cat = CATEGORIES[key];
-          const active = activeCategories.has(key);
+        {categories.map((cat) => {
+          const active = !hiddenCategories.has(cat.id);
           return (
             <button
-              key={key}
+              key={cat.id}
               type="button"
               aria-pressed={active}
-              onClick={() => onToggleCategory(key)}
+              onClick={() => onToggleCategory(cat.id)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-all ${
                 active ? cat.pill : "bg-white/60 text-taupe/60 border-sand/60 line-through"
               }`}

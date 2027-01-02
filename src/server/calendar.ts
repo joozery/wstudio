@@ -1,11 +1,19 @@
 import "server-only";
-import { MONTHLY_CHECKLIST_TEMPLATES, type CalendarEvent } from "@/data/calendar";
+import { randomUUID } from "node:crypto";
+import { MONTHLY_CHECKLIST_TEMPLATES, type CalendarEvent, type Repeat } from "@/data/calendar";
 import { generateDefaultEvents } from "@/data/default-events";
 import type { Plan, Plans } from "@/data/plans";
+import type { CustomLabel } from "@/data/team";
 import type { CalendarData, Checklists } from "@/lib/calendar-store";
+import { isBuiltInCategory } from "@/lib/categories";
+import { repeatDates } from "@/lib/repeat";
 import { collections, type BackupDoc, type ChecklistDoc, type EventDoc } from "./db";
+import { createList } from "./list";
 
 const SEEDED = "seeded";
+
+/** Added categories, and new names for built-in ones. */
+export const categories = createList<CustomLabel>(() => collections().categories);
 
 const toDoc = ({ id, ...rest }: CalendarEvent): EventDoc => ({
   _id: id,
@@ -21,6 +29,7 @@ const toEvent = (doc: EventDoc): CalendarEvent => ({
   time: doc.time,
   status: doc.status,
   note: doc.note,
+  ...(doc.series && { series: doc.series }),
 });
 
 const toChecks = (doc: ChecklistDoc) =>
@@ -42,11 +51,12 @@ async function seed() {
 
 export async function getCalendar(): Promise<CalendarData> {
   const { events, checklists, plans, meta } = collections();
-  const [seeded, eventDocs, checklistDocs, planDocs] = await Promise.all([
+  const [seeded, eventDocs, checklistDocs, planDocs, categoryList] = await Promise.all([
     meta.findOne({ _id: SEEDED }),
     events.find().toArray(),
     checklists.find().toArray(),
     plans.find().toArray(),
+    categories.all(),
   ]);
   if (!seeded) {
     await seed();
@@ -56,6 +66,7 @@ export async function getCalendar(): Promise<CalendarData> {
     events: eventDocs.map(toEvent),
     checklists: Object.fromEntries(checklistDocs.map((doc) => [doc._id, toChecks(doc)])),
     plans: Object.fromEntries(planDocs.map(({ _id, ...plan }) => [_id, plan])),
+    categories: categoryList,
   };
 }
 
@@ -70,6 +81,69 @@ export async function updateEvent(event: CalendarEvent) {
 
 export async function deleteEvent(id: string) {
   await collections().events.deleteOne({ _id: id });
+}
+
+/**
+ * Adds the event on every date it repeats. An event that exists already becomes the first one.
+ * Each date is an event of its own, so it can be changed or deleted without the others.
+ */
+export async function createSeries(event: CalendarEvent, repeat: Repeat, until: string) {
+  const dates = repeatDates(event.date, repeat, until);
+  const series = { id: `series-${randomUUID()}`, repeat };
+  const created = dates.map((date, i): CalendarEvent => ({
+    ...event,
+    id: i === 0 ? event.id : `evt-${randomUUID()}`,
+    date,
+    series,
+  }));
+  await collections().events.bulkWrite(
+    created.map((item) => ({
+      replaceOne: { filter: { _id: item.id }, replacement: toDoc(item), upsert: true },
+    })),
+    { ordered: false },
+  );
+  return created;
+}
+
+const inSeries = (seriesId: string, from: string | undefined) => ({
+  "series.id": seriesId,
+  ...(from && { date: { $gte: from } }),
+});
+
+/** Changes the events of a series from a date on, or all of them. Returns the new versions. */
+export async function updateSeries(
+  seriesId: string,
+  from: string | undefined,
+  changes: Partial<CalendarEvent>,
+) {
+  const { events } = collections();
+  const filter = inSeries(seriesId, from);
+  await events.updateMany(filter, { $set: { ...changes, updatedAt: new Date() } });
+  return (await events.find(filter).toArray()).map(toEvent);
+}
+
+export async function deleteSeries(seriesId: string, from: string | undefined) {
+  await collections().events.deleteMany(inSeries(seriesId, from));
+}
+
+export const categoryExists = async (id: string) =>
+  isBuiltInCategory(id) || categories.exists(id);
+
+/** Adds the category, or renames it; a built-in one has no entry until its first new name. */
+export async function saveCategory({ id, ...fields }: CustomLabel) {
+  const now = new Date();
+  await collections().categories.updateOne(
+    { _id: id },
+    { $set: { ...fields, updatedAt: now }, $setOnInsert: { order: now.getTime() } },
+    { upsert: true },
+  );
+}
+
+/** Returns false, and keeps the category, while events have it. */
+export async function deleteCategory(id: string) {
+  if (await collections().events.findOne({ category: id })) return false;
+  await categories.remove(id);
+  return true;
 }
 
 export async function setCheck(month: number, index: number, done: boolean) {
@@ -87,17 +161,23 @@ export async function savePlan(id: string, plan: Plan) {
 /**
  * Replaces everything, after saving a copy to `backups`. The server has no transactions, so new
  * data is written before old data is removed: a failure midway never loses events.
- * Without `plans`, as in older backup files, the saved plans stay as they are.
+ * Without `plans` or `categories`, as in older backup files, the saved ones stay as they are.
  */
 async function replaceAll(
-  next: { events: CalendarEvent[]; checklists: Checklists; plans?: Plans },
+  next: {
+    events: CalendarEvent[];
+    checklists: Checklists;
+    plans?: Plans;
+    categories?: CustomLabel[];
+  },
   reason: BackupDoc["reason"],
 ) {
   const { events, checklists, plans, meta, backups } = collections();
-  const [oldEvents, oldChecklists, oldPlans] = await Promise.all([
+  const [oldEvents, oldChecklists, oldPlans, oldCategories] = await Promise.all([
     events.find().toArray(),
     checklists.find().toArray(),
     plans.find().toArray(),
+    categories.docs(),
   ]);
   await backups.insertOne({
     createdAt: new Date(),
@@ -105,6 +185,7 @@ async function replaceAll(
     events: oldEvents,
     checklists: oldChecklists,
     plans: oldPlans,
+    categories: oldCategories,
   });
 
   if (next.events.length) {
@@ -133,6 +214,8 @@ async function replaceAll(
     await Promise.all(Object.entries(nextPlans).map(([id, plan]) => savePlan(id, plan)));
   }
 
+  if (next.categories) await categories.replace(next.categories, oldCategories);
+
   // Only remove what was in the copy, so events added by someone else meanwhile survive.
   const keepEvents = new Set(next.events.map((e) => e.id));
   await Promise.all([
@@ -155,4 +238,4 @@ export const importCalendar = (data: Parameters<typeof replaceAll>[0]) =>
   replaceAll(data, "import");
 
 export const resetCalendar = () =>
-  replaceAll({ events: generateDefaultEvents(), checklists: {}, plans: {} }, "reset");
+  replaceAll({ events: generateDefaultEvents(), checklists: {}, plans: {}, categories: [] }, "reset");

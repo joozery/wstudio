@@ -1,5 +1,6 @@
-import { CATEGORIES, type CalendarEvent } from "@/data/calendar";
+import type { CalendarEvent } from "@/data/calendar";
 import type { CalendarJob } from "@/lib/calendar-jobs";
+import type { Category } from "@/lib/categories";
 import { daysInMonth, firstWeekday, toDateStr } from "@/lib/dates";
 
 const WEEKDAYS = [
@@ -17,6 +18,7 @@ const MAX_DOTS = 5;
 
 interface MonthGridProps {
   month: number;
+  categoryOf: (id: string) => Category;
   selectedDate: string;
   eventsByDate: Map<string, CalendarEvent[]>;
   jobsByDate: Map<string, CalendarJob[]>;
@@ -26,6 +28,7 @@ interface MonthGridProps {
 
 export function MonthGrid({
   month,
+  categoryOf,
   selectedDate,
   eventsByDate,
   jobsByDate,
@@ -58,6 +61,7 @@ export function MonthGrid({
               key={i}
               day={day}
               weekday={i % 7}
+              categoryOf={categoryOf}
               selected={date === selectedDate}
               events={eventsByDate.get(date) ?? []}
               jobs={jobsByDate.get(date) ?? []}
@@ -74,6 +78,7 @@ export function MonthGrid({
 interface DayCellProps {
   day: number;
   weekday: number;
+  categoryOf: (id: string) => Category;
   selected: boolean;
   events: CalendarEvent[];
   jobs: CalendarJob[];
@@ -84,6 +89,7 @@ interface DayCellProps {
 function DayCell({
   day,
   weekday,
+  categoryOf,
   selected,
   events,
   jobs,
@@ -97,8 +103,8 @@ function DayCell({
     ...events.map((ev) => ({
       id: ev.id,
       title: ev.title,
-      pill: CATEGORIES[ev.category].pill,
-      dot: CATEGORIES[ev.category].dot,
+      pill: categoryOf(ev.category).pill,
+      dot: categoryOf(ev.category).dot,
       onOpen: () => onEditEvent(ev),
     })),
   ];

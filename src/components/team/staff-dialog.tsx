@@ -5,7 +5,7 @@ import type { Draft } from "@/lib/team-store";
 import { FORM_FIELD_TALL, FORM_LABEL } from "@/components/studio/styles";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { LABEL_ACTION } from "./label-dialog";
+import { LABEL_ACTION } from "@/components/studio/name-dialog";
 
 const SELECT = "w-full h-[45px] px-3 text-sm";
 

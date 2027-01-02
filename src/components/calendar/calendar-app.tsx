@@ -2,22 +2,20 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  CATEGORY_KEYS,
-  type CalendarEvent,
-  type CategoryKey,
-} from "@/data/calendar";
+import type { CalendarEvent } from "@/data/calendar";
 import { getPlan, monthPlanId, type Plan } from "@/data/plans";
 import { toCalendarJobs } from "@/lib/calendar-jobs";
 import * as store from "@/lib/calendar-store";
+import { categoryLookup, getCategories, isBuiltInCategory } from "@/lib/categories";
 import { monthPrefix, parseDate, toDateStr } from "@/lib/dates";
 import * as teamStore from "@/lib/team-store";
 import { PrintDialog } from "@/components/print/print-dialog";
+import { NameDialog, type NameDraft } from "@/components/studio/name-dialog";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { useAttempt } from "@/components/ui/use-attempt";
 import { DataDialog } from "./data-dialog";
-import { EventDialog, type EventDraft } from "./event-dialog";
+import { EventDialog, type EventChange } from "./event-dialog";
 import { Header, type View } from "./header";
 import { MonthGrid } from "./month-grid";
 import { MonthToolbar } from "./month-toolbar";
@@ -26,6 +24,12 @@ import { CalendarSheet, PRINT_OPTIONS } from "./print-sheet";
 import { RoadmapView } from "./roadmap-view";
 import { DayAgenda, MonthChecklist, MonthStats } from "./side-panel";
 import { YearView } from "./year-view";
+
+const CATEGORY_TEXT = {
+  noun: "หมวดหมู่งาน",
+  description: "ใช้จัดกลุ่มและกรองตารางงานในปฏิทิน",
+  placeholder: "เช่น บัญชี & การเงิน, ซ่อมบำรุงสตูดิโอ",
+};
 
 export function CalendarApp() {
   const data = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -40,21 +44,23 @@ export function CalendarApp() {
   const attempt = useAttempt();
   const [selectedDate, setSelectedDate] = useState(toDateStr(0, 1));
   const [search, setSearch] = useState("");
-  const [activeCategories, setActiveCategories] = useState<ReadonlySet<CategoryKey>>(
-    () => new Set(CATEGORY_KEYS),
-  );
-  const [draft, setDraft] = useState<EventDraft | null>(null);
+  // The hidden ones, so that a category added later shows up by itself.
+  const [hiddenCategories, setHiddenCategories] = useState<ReadonlySet<string>>(new Set());
+  const [draft, setDraft] = useState<store.EventDraft | null>(null);
+  const [categoryDraft, setCategoryDraft] = useState<NameDraft | null>(null);
   const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
   const [dataOpen, setDataOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const { month } = parseDate(selectedDate);
+  const categories = getCategories(data.categories);
+  const categoryOf = categoryLookup(categories);
   const query = search.trim().toLowerCase();
   const monthEvents = data.events.filter(
     (ev) =>
       ev.date.startsWith(monthPrefix(month)) &&
-      activeCategories.has(ev.category) &&
+      !hiddenCategories.has(ev.category) &&
       `${ev.title} ${ev.note} ${ev.status}`.toLowerCase().includes(query),
   );
   const eventsByDate = Map.groupBy(monthEvents, (ev) => ev.date);
@@ -62,7 +68,7 @@ export function CalendarApp() {
   const monthJobs = jobs.filter(
     (job) =>
       job.date.startsWith(monthPrefix(month)) &&
-      activeCategories.has(job.category) &&
+      !hiddenCategories.has(job.category) &&
       job.title.toLowerCase().includes(query),
   );
   const jobsByDate = Map.groupBy(monthJobs, (job) => job.date);
@@ -103,18 +109,61 @@ export function CalendarApp() {
     if (next !== month) setSelectedDate(toDateStr(next, 1));
   }
 
-  function toggleCategory(key: CategoryKey) {
-    const next = new Set(activeCategories);
-    if (!next.delete(key)) next.add(key);
-    if (next.size === 0) showToast("ต้องเลือกอย่างน้อย 1 หมวดหมู่");
-    else setActiveCategories(next);
+  function toggleCategory(id: string) {
+    const next = new Set(hiddenCategories);
+    if (!next.delete(id)) next.add(id);
+    if (categories.every((category) => next.has(category.id))) {
+      showToast("ต้องเลือกอย่างน้อย 1 หมวดหมู่");
+    } else setHiddenCategories(next);
   }
 
-  async function handleSave(event: EventDraft) {
-    if (!(await attempt(() => store.saveEvent(event)))) return;
+  async function handleSave({ event, repeat, scope }: EventChange) {
+    let message = event.id
+      ? "อัปเดตตารางงานเรียบร้อยแล้ว"
+      : "เพิ่มตารางงานลงปฏิทินเรียบร้อยแล้ว";
+    const saved = await attempt(async () => {
+      if (repeat) {
+        const count = await store.saveRepeatingEvent(event, repeat.every, repeat.until);
+        message = `ลงงานประจำในปฏิทินแล้ว ${count} รายการ`;
+      } else if (scope !== "one" && draft?.id) {
+        await store.saveSeries(draft as CalendarEvent, event, scope);
+      } else {
+        await store.saveEvent(event);
+      }
+    });
+    if (!saved) return;
     setSelectedDate(event.date);
     setDraft(null);
-    showToast(event.id ? "อัปเดตตารางงานเรียบร้อยแล้ว" : "เพิ่มตารางงานลงปฏิทินเรียบร้อยแล้ว");
+    showToast(message);
+  }
+
+  async function handleSaveCategory({ id, onAdded }: NameDraft, name: string) {
+    const taken = categories.some(
+      (category) =>
+        category.id !== id &&
+        [category.label, category.short].some((used) => used.toLowerCase() === name.toLowerCase()),
+    );
+    if (taken) return showToast(`มีหมวดหมู่ "${name}" อยู่แล้ว`);
+    const saved = await attempt(async () => {
+      const category = await store.saveCategory({ id, name });
+      onAdded?.(category.id);
+    });
+    if (!saved) return;
+    setCategoryDraft(null);
+    showToast(id ? "เปลี่ยนชื่อหมวดหมู่เรียบร้อยแล้ว" : `เพิ่มหมวดหมู่ "${name}" เรียบร้อยแล้ว`);
+  }
+
+  function handleDeleteCategory({ id, name }: NameDraft) {
+    if (!id) return;
+    setConfirm({
+      title: "ยืนยันการลบหมวดหมู่",
+      message: `ต้องการลบหมวดหมู่ "${name}" ใช่หรือไม่?`,
+      onConfirm: async () => {
+        if (!(await attempt(() => store.deleteCategory(id)))) return;
+        setCategoryDraft(null);
+        showToast("ลบหมวดหมู่เรียบร้อยแล้ว");
+      },
+    });
   }
 
   async function handleSavePlan(id: string, plan: Plan) {
@@ -123,12 +172,16 @@ export function CalendarApp() {
     showToast("บันทึกแผนเรียบร้อยแล้ว");
   }
 
-  function handleDelete(id: string) {
+  function handleDelete(event: CalendarEvent, scope: store.SeriesScope) {
+    const count = data.events.filter((other) => store.isInScope(other, event, scope)).length;
     setConfirm({
       title: "ยืนยันการลบรายการ",
-      message: "คุณต้องการลบตารางงานนี้ออกจากปฏิทิน 2027 ใช่หรือไม่?",
+      message:
+        scope === "one"
+          ? "คุณต้องการลบตารางงานนี้ออกจากปฏิทิน 2027 ใช่หรือไม่?"
+          : `คุณต้องการลบงานประจำ "${event.title}" จำนวน ${count} รายการออกจากปฏิทิน 2027 ใช่หรือไม่?`,
       onConfirm: async () => {
-        if (!(await attempt(() => store.deleteEvent(id)))) return;
+        if (!(await attempt(() => store.deleteEvent(event, scope)))) return;
         setDraft(null);
         showToast("ลบตารางงานเรียบร้อยแล้ว");
       },
@@ -159,7 +212,7 @@ export function CalendarApp() {
     setConfirm({
       title: "รีเซ็ตเป็นเทมเพลตเริ่มต้น 2027",
       message:
-        "ตารางงาน เช็กลิสต์ และแผนบริหารที่คุณแก้ไขไว้จะถูกล้างและแทนที่ด้วยเทมเพลตมาตรฐานของ W Studio Wedding คุณต้องการดำเนินการต่อหรือไม่?",
+        "ตารางงาน หมวดหมู่ เช็กลิสต์ และแผนบริหารที่คุณแก้ไขไว้จะถูกล้างและแทนที่ด้วยเทมเพลตมาตรฐานของ W Studio Wedding คุณต้องการดำเนินการต่อหรือไม่?",
       onConfirm: async () => {
         if (await attempt(store.resetData)) {
           showToast("รีเซ็ตปฏิทินกลับเป็นเทมเพลตเริ่มต้นแล้ว");
@@ -210,13 +263,15 @@ export function CalendarApp() {
               onMonthChange={changeMonth}
               search={search}
               onSearchChange={setSearch}
-              activeCategories={activeCategories}
+              categories={categories}
+              hiddenCategories={hiddenCategories}
               onToggleCategory={toggleCategory}
-              onSelectAllCategories={() => setActiveCategories(new Set(CATEGORY_KEYS))}
+              onSelectAllCategories={() => setHiddenCategories(new Set())}
             />
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               <MonthGrid
                 month={month}
+                categoryOf={categoryOf}
                 selectedDate={selectedDate}
                 eventsByDate={eventsByDate}
                 jobsByDate={jobsByDate}
@@ -226,12 +281,13 @@ export function CalendarApp() {
               <aside className="xl:col-span-4 2xl:col-span-3 space-y-5">
                 <DayAgenda
                   date={selectedDate}
+                  categoryOf={categoryOf}
                   events={eventsByDate.get(selectedDate) ?? []}
                   jobs={jobsByDate.get(selectedDate) ?? []}
                   onAdd={openNewEvent}
                   onEditEvent={(ev: CalendarEvent) => setDraft(ev)}
                 />
-                <MonthStats items={[...monthJobs, ...monthEvents]} />
+                <MonthStats items={[...monthJobs, ...monthEvents]} categories={categories} />
                 <MonthChecklist
                   checks={store.getMonthChecks(data.checklists, month)}
                   onToggle={(index) => attempt(() => store.toggleChecklistItem(month, index))}
@@ -243,7 +299,12 @@ export function CalendarApp() {
 
         {view === "year" && (
           <section className="space-y-5">
-            <YearView items={[...jobs, ...data.events]} plans={data.plans} onOpenDate={openDate} />
+            <YearView
+              items={[...jobs, ...data.events]}
+              categories={categories}
+              plans={data.plans}
+              onOpenDate={openDate}
+            />
           </section>
         )}
 
@@ -273,9 +334,21 @@ export function CalendarApp() {
 
       <EventDialog
         draft={draft}
+        events={data.events}
+        categories={categories}
         onClose={() => setDraft(null)}
         onSave={handleSave}
         onDelete={handleDelete}
+        onAddCategory={(onAdded) => setCategoryDraft({ name: "", onAdded })}
+        onEditCategory={({ id, label }) => setCategoryDraft({ id, name: label })}
+      />
+      <NameDialog
+        draft={categoryDraft}
+        text={CATEGORY_TEXT}
+        canDelete={!isBuiltInCategory(categoryDraft?.id ?? "")}
+        onClose={() => setCategoryDraft(null)}
+        onSave={handleSaveCategory}
+        onDelete={handleDeleteCategory}
       />
       <PlanDialog
         draft={planDraft}

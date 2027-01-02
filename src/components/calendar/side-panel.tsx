@@ -1,13 +1,13 @@
 import {
-  CATEGORIES,
-  CATEGORY_KEYS,
   MONTHLY_CHECKLIST_TEMPLATES,
   MONTHS_META,
   YEAR,
+  repeatLabel,
   type CalendarEvent,
   type EventStatus,
 } from "@/data/calendar";
 import type { CalendarJob } from "@/lib/calendar-jobs";
+import type { Category } from "@/lib/categories";
 import { DAY_NAMES_TH, parseDate } from "@/lib/dates";
 import { Icon } from "@/components/ui/icons";
 
@@ -20,6 +20,7 @@ const STATUS_STYLES: Record<EventStatus, string> = {
 
 interface DayAgendaProps {
   date: string;
+  categoryOf: (id: string) => Category;
   events: CalendarEvent[];
   /** Team jobs of the day, shown by name only. */
   jobs: CalendarJob[];
@@ -27,7 +28,14 @@ interface DayAgendaProps {
   onEditEvent: (event: CalendarEvent) => void;
 }
 
-export function DayAgenda({ date, events, jobs, onAdd, onEditEvent }: DayAgendaProps) {
+export function DayAgenda({
+  date,
+  categoryOf,
+  events,
+  jobs,
+  onAdd,
+  onEditEvent,
+}: DayAgendaProps) {
   const { month, day, weekday } = parseDate(date);
   const meta = MONTHS_META[month];
 
@@ -82,15 +90,25 @@ export function DayAgenda({ date, events, jobs, onAdd, onEditEvent }: DayAgendaP
           </div>
         ))}
         {events.map((ev) => (
-          <AgendaCard key={ev.id} event={ev} onEdit={() => onEditEvent(ev)} />
+          <AgendaCard
+            key={ev.id}
+            event={ev}
+            cat={categoryOf(ev.category)}
+            onEdit={() => onEditEvent(ev)}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function AgendaCard({ event, onEdit }: { event: CalendarEvent; onEdit: () => void }) {
-  const cat = CATEGORIES[event.category];
+interface AgendaCardProps {
+  event: CalendarEvent;
+  cat: Category;
+  onEdit: () => void;
+}
+
+function AgendaCard({ event, cat, onEdit }: AgendaCardProps) {
   return (
     <div
       role="button"
@@ -126,13 +144,23 @@ function AgendaCard({ event, onEdit }: { event: CalendarEvent; onEdit: () => voi
           <span>{event.time}</span>
         </div>
       )}
+      {event.series && (
+        <p className="text-[11px] text-goldDark mt-1">
+          {`งานประจำ · ${repeatLabel(event.series.repeat)}`}
+        </p>
+      )}
       {event.note && <p className="text-xs text-taupe/90 mt-1.5 leading-relaxed">{event.note}</p>}
     </div>
   );
 }
 
+interface MonthStatsProps {
+  items: Pick<CalendarEvent, "category">[];
+  categories: Category[];
+}
+
 /** Counts the month's events and team jobs. */
-export function MonthStats({ items }: { items: Pick<CalendarEvent, "category">[] }) {
+export function MonthStats({ items, categories }: MonthStatsProps) {
   return (
     <div className="bg-white rounded-2xl border border-sand p-4 sm:p-5 shadow-sm">
       <div className="flex items-center justify-between mb-3">
@@ -142,12 +170,11 @@ export function MonthStats({ items }: { items: Pick<CalendarEvent, "category">[]
         </span>
       </div>
       <div className="space-y-2">
-        {CATEGORY_KEYS.map((key) => {
-          const cat = CATEGORIES[key];
-          const count = items.filter((item) => item.category === key).length;
+        {categories.map((cat) => {
+          const count = items.filter((item) => item.category === cat.id).length;
           const pct = items.length ? Math.round((count / items.length) * 100) : 0;
           return (
-            <div key={key} className="space-y-1">
+            <div key={cat.id} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-espresso">
                   <span className={`w-2 h-2 rounded-full ${cat.dot}`} />

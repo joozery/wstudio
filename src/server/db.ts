@@ -63,6 +63,8 @@ export interface BackupDoc {
   events: EventDoc[];
   checklists: ChecklistDoc[];
   plans: PlanDoc[];
+  /** Missing in copies made before categories could be added. */
+  categories?: ListDoc[];
 }
 
 /** Copy of one of the other pages. */
@@ -95,6 +97,7 @@ export const collections = () => {
     events: db.collection<EventDoc>("events"),
     checklists: db.collection<ChecklistDoc>("checklists"),
     plans: db.collection<PlanDoc>("plans"),
+    categories: db.collection<ListDoc>("event_categories"),
     meta: db.collection<MetaDoc>("meta"),
     backups: db.collection<BackupDoc | PageBackupDoc>("backups"),
     settings: db.collection<SettingDoc>("settings"),

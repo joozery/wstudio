@@ -10,6 +10,7 @@ import {
 import {
   CATEGORY_KEYS,
   MONTHLY_CHECKLIST_TEMPLATES,
+  REPEAT_OPTIONS,
   STATUS_OPTIONS,
   YEAR,
   type CalendarEvent,
@@ -47,28 +48,46 @@ const id = z.string().min(1).max(100);
 const date = z.iso.date().startsWith(`${YEAR}-`);
 const title = z.string().trim().min(1).max(300);
 
+const repeat = z.enum(valuesOf(REPEAT_OPTIONS));
+const series = z.object({ id, repeat });
+
 export const eventSchema = z.object({
   id,
   date,
   title,
-  category: z.enum(CATEGORY_KEYS),
+  category: id,
   time: z.string().trim().max(100),
   status: z.enum(STATUSES),
   note: z.string().trim().max(5000),
-});
+  series: series.optional(),
+}) satisfies z.ZodType<CalendarEvent>;
+
+export const newSeriesSchema = z
+  .object({ event: eventSchema, repeat, until: date })
+  .refine(({ event, until }) => until >= event.date, "วันสิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่ม");
+
+/** Changes for several events of a series; each keeps its own date. */
+export const seriesChangesSchema = eventSchema
+  .pick({ title: true, category: true, time: true, status: true, note: true })
+  .partial();
+
+/** First date to change or delete in a series; without it, all of them. */
+export const seriesFromSchema = date.optional();
 
 /** Backup files are looser: unknown or missing optional fields fall back to defaults. */
 const importedEventSchema = eventSchema.extend({
-  category: z.enum(CATEGORY_KEYS).catch("management"),
+  category: id.catch("management"),
   time: z.string().max(100).catch(""),
   status: z.enum(STATUSES).catch("ยืนยันแล้ว"),
   note: z.string().max(5000).catch(""),
+  series: series.optional().catch(undefined),
 });
 
 export const importSchema = z.object({
   events: z.array(z.unknown()).max(10000),
   checklists: z.unknown(),
   plans: z.unknown().optional(),
+  categories: z.array(z.unknown()).max(10000).optional().catch(undefined),
 });
 
 export const planIdSchema = z.enum(PLAN_IDS);
@@ -202,6 +221,10 @@ const labelSchema = (idPrefix: string) =>
 
 export const departmentSchema = labelSchema("dept-");
 export const jobTypeSchema = labelSchema("type-");
+/** An added category, or the new name of a built-in one. */
+export const categorySchema = labelSchema("").extend({
+  id: z.union([z.enum(CATEGORY_KEYS), id.startsWith("cat-")]),
+});
 
 export const staffSchema = z.object({
   id,
@@ -334,8 +357,15 @@ function parseItems<T extends { id: string }>(schema: z.ZodType<T>, input: unkno
   return [...byId.values()];
 }
 
-export const parseImportedEvents = (input: unknown[]): CalendarEvent[] =>
-  parseItems(importedEventSchema, input);
+export const parseImportedCategories = (input: unknown[]): CustomLabel[] =>
+  parseItems(categorySchema, input);
+
+export function parseImportedEvents(input: unknown[], categories: CustomLabel[]): CalendarEvent[] {
+  const known = new Set<string>([...CATEGORY_KEYS, ...categories.map((category) => category.id)]);
+  return parseItems(importedEventSchema, input).map((event) =>
+    known.has(event.category) ? event : { ...event, category: "management" },
+  );
+}
 export const parseImportedPackages = (input: unknown[]): BookingPackage[] =>
   parseItems(importedPackageSchema, input);
 export const parseImportedBookings = (input: unknown[]): Booking[] =>

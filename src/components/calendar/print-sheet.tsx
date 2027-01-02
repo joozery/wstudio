@@ -1,5 +1,4 @@
 import {
-  CATEGORIES,
   MONTHLY_CHECKLIST_TEMPLATES,
   MONTHS_META,
   QUARTERLY_ROADMAP,
@@ -7,6 +6,7 @@ import {
 } from "@/data/calendar";
 import { getPlan, monthPlanId, quarterPlanId } from "@/data/plans";
 import type { CalendarJob } from "@/lib/calendar-jobs";
+import { categoryLookup, getCategories, type Category } from "@/lib/categories";
 import { getHolidays, getMonthChecks, type CalendarData } from "@/lib/calendar-store";
 import { monthPrefix } from "@/lib/dates";
 import {
@@ -33,7 +33,7 @@ export const PRINT_OPTIONS = [
 type PrintItem = Pick<CalendarEvent, "id" | "date" | "title" | "category"> &
   Partial<Pick<CalendarEvent, "time" | "status" | "note">>;
 
-const EVENT_COLUMNS: Column<PrintItem>[] = [
+const eventColumns = (categoryOf: (id: string) => Category): Column<PrintItem>[] => [
   { head: "วันที่", width: "10%", cell: (ev) => printDate(ev.date) },
   { head: "เวลา", width: "11%", cell: (ev) => ev.time },
   { head: "รายการ", width: "29%", cell: (ev) => <b className="font-semibold">{ev.title}</b> },
@@ -41,7 +41,7 @@ const EVENT_COLUMNS: Column<PrintItem>[] = [
     head: "หมวดหมู่",
     width: "12%",
     cell: ({ category }) => (
-      <Pill className={CATEGORIES[category].pill}>{CATEGORIES[category].short}</Pill>
+      <Pill className={categoryOf(category).pill}>{categoryOf(category).short}</Pill>
     ),
   },
   { head: "สถานะ", width: "9%", cell: (ev) => ev.status },
@@ -84,6 +84,7 @@ interface MonthSheetProps {
 }
 
 function MonthSheet({ data, jobs, month }: MonthSheetProps) {
+  const categoryOf = categoryLookup(getCategories(data.categories));
   const events = eventsOf(data, month);
   const items = itemsOf(data, jobs, month);
   const checks = getMonthChecks(data.checklists, month);
@@ -103,7 +104,7 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
         renderDay={(date) =>
           [
             ...jobs,
-            ...events.map((ev) => ({ ...ev, pill: CATEGORIES[ev.category].pill })),
+            ...events.map((ev) => ({ ...ev, pill: categoryOf(ev.category).pill })),
           ]
             .filter((item) => item.date === date)
             .map(({ id, title, pill }) => (
@@ -114,7 +115,11 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
         }
       />
       <Section title="รายละเอียดทุกรายการ">
-        <Table columns={EVENT_COLUMNS} rows={items} empty="ไม่มีรายการในเดือนนี้" />
+        <Table
+          columns={eventColumns(categoryOf)}
+          rows={items}
+          empty="ไม่มีรายการในเดือนนี้"
+        />
       </Section>
       <Section title="แผนบริหารประจำเดือน">
         <PlanItems items={plan.items} />
@@ -136,6 +141,7 @@ function MonthSheet({ data, jobs, month }: MonthSheetProps) {
 }
 
 function YearSheet({ data, jobs }: Omit<CalendarSheetProps, "option">) {
+  const columns = eventColumns(categoryLookup(getCategories(data.categories)));
   return (
     <Sheet
       title="ปฏิทินงานทั้งปี พ.ศ. 2570 (2027)"
@@ -151,7 +157,7 @@ function YearSheet({ data, jobs }: Omit<CalendarSheetProps, "option">) {
             title={`${monthTitle(month)} · ${items.length} รายการ`}
             note={`${getPlan(data.plans, monthPlanId(month)).title} · เช็กลิสต์ ${done}`}
           >
-            <Table columns={EVENT_COLUMNS} rows={items} empty="ไม่มีรายการในเดือนนี้" />
+            <Table columns={columns} rows={items} empty="ไม่มีรายการในเดือนนี้" />
           </Section>
         );
       })}
