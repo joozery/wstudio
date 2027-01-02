@@ -14,15 +14,16 @@ const SEASON_BADGE: Record<Season, string> = {
   low: "bg-sageSoft",
 };
 
-/** A day takes the colour of the first of these that it holds. */
-const DAY_COLORS: { category: CategoryKey; className: string }[] = [
-  { category: "wedding", className: "bg-[#8A6420] text-white" },
-  { category: "prewedding", className: "bg-[#B04A5C] text-white" },
-  { category: "fitting", className: "bg-[#775382] text-white" },
-  { category: "marketing", className: "bg-[#BBD3E8] text-espresso" },
-  { category: "management", className: "bg-[#BFDCCD] text-espresso" },
-  { category: "holiday", className: "bg-white text-[#B3261E] ring-2 ring-inset ring-[#D9534A]" },
+/** Kinds of work, each marked with a dot; customers' work comes first. */
+const WORK_DOTS: { category: CategoryKey; dot: string }[] = [
+  { category: "wedding", dot: "bg-[#C08A1E]" },
+  { category: "prewedding", dot: "bg-[#D6336C]" },
+  { category: "fitting", dot: "bg-[#8E44AD]" },
+  { category: "marketing", dot: "bg-[#2F7FD1]" },
+  { category: "management", dot: "bg-[#2E9E6B]" },
 ];
+
+const HOLIDAY_FRAME = "ring-2 ring-inset ring-[#D9534A]";
 
 /** An event or a team job. */
 type YearItem = Pick<CalendarEvent, "date" | "title" | "category">;
@@ -49,12 +50,16 @@ export function YearView({ items, plans, onOpenDate }: YearViewProps) {
           </p>
         </div>
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-espresso md:max-w-[440px]">
-          {DAY_COLORS.map(({ category, className }) => (
+          {WORK_DOTS.map(({ category, dot }) => (
             <li key={category} className="inline-flex items-center gap-1.5">
-              <span className={`w-4 h-4 rounded ${className}`} />
+              <span className={`w-2.5 h-2.5 rounded-full ${dot}`} />
               {CATEGORIES[category].short}
             </li>
           ))}
+          <li className="inline-flex items-center gap-1.5">
+            <span className={`w-4 h-4 rounded ${HOLIDAY_FRAME}`} />
+            {CATEGORIES.holiday.short}
+          </li>
         </ul>
       </div>
 
@@ -123,16 +128,10 @@ function MiniMonth({ month, focus, itemsByDate, onOpenDate }: MiniMonthProps) {
           <div key={`blank-${i}`} />
         ))}
         {days.map(({ day, date, items }) => {
-          const color = DAY_COLORS.find(({ category }) =>
-            items.some((item) => item.category === category),
-          );
-          const isHoliday = items.some((item) => item.category === "holiday");
+          const has = (key: CategoryKey) => items.some((item) => item.category === key);
+          const dots = WORK_DOTS.filter(({ category }) => has(category));
+          const isHoliday = has("holiday");
           const isSunday = (offset + day - 1) % 7 === 0;
-
-          let style = `hover:bg-cream ${isSunday ? "text-[#B3261E]" : "text-espresso"}`;
-          if (color) style = `font-semibold hover:brightness-95 ${color.className}`;
-          // A holiday with work keeps the work's colour and gains the holiday's red frame.
-          if (isHoliday && color?.category !== "holiday") style += " ring-2 ring-[#D9534A]";
 
           return (
             <button
@@ -141,9 +140,18 @@ function MiniMonth({ month, focus, itemsByDate, onOpenDate }: MiniMonthProps) {
               aria-label={`${day} ${meta.th}`}
               title={items.map((item) => item.title).join("\n") || undefined}
               onClick={() => onOpenDate(date)}
-              className={`h-8 rounded-lg text-[13px] flex items-center justify-center transition ${style}`}
+              className={`h-10 rounded-lg text-[13px] leading-none flex flex-col items-center justify-center gap-1 transition-colors hover:bg-cream ${
+                isHoliday || isSunday ? "text-[#B3261E]" : "text-espresso"
+              } ${isHoliday ? HOLIDAY_FRAME : ""} ${items.length > 0 ? "font-semibold" : ""}`}
             >
               {day}
+              {dots.length > 0 && (
+                <span className="flex gap-0.5">
+                  {dots.map(({ category, dot }) => (
+                    <span key={category} className={`w-2 h-2 rounded-full ${dot}`} />
+                  ))}
+                </span>
+              )}
             </button>
           );
         })}
